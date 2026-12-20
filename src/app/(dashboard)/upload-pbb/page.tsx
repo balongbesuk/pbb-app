@@ -263,7 +263,7 @@ export default function UploadPBBPage() {
 
               <Input
                 type="file"
-                accept=".xlsx, .xls, .csv"
+                accept=".xlsx, .csv"
                 className="hidden"
                 id="file-upload"
                 onChange={handleFileChange}

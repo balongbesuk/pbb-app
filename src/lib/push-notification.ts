@@ -1,6 +1,6 @@
 import { Expo, ExpoPushMessage } from 'expo-server-sdk';
 import { prisma } from './prisma'; // pastikan path ini benar
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 import { formatDottedNop } from '@/lib/utils';
 
 if (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY && process.env.VAPID_SUBJECT) {
