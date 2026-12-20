@@ -97,7 +97,7 @@ export function PublicSearch({
   const [selectedReceiptItem, setSelectedReceiptItem] = useState<PublicSearchResultItem | null>(null);
 
   // States for Turnstile and PIN Verification (SEC-05)
-  const { turnstileToken, resetTurnstile } = usePublicTurnstile();
+  const { siteKey: turnstileSiteKey, turnstileToken, resetTurnstile, turnstileStatus } = usePublicTurnstile();
   const [verifiedNops, setVerifiedNops] = useState<Record<number, boolean>>({});
   const [unmaskedNops, setUnmaskedNops] = useState<Record<number, string>>({});
   const [spptUrls, setSpptUrls] = useState<Record<number, string>>({});
@@ -132,9 +132,12 @@ export function PublicSearch({
     setShowNominalPajakState(showNominalPajak);
   }, [showNominalPajak]);
 
-  // Auto search when initialQuery is provided
+  const autoSearchedRef = useRef(false);
+  // Auto search when initialQuery is provided; tunggu token Turnstile dulu
+  // agar tidak ditolak server sebelum widget selesai memverifikasi.
   useEffect(() => {
-    if (initialQuery) {
+    if (initialQuery && !autoSearchedRef.current && (!turnstileSiteKey || turnstileToken)) {
+      autoSearchedRef.current = true;
       setQuery(initialQuery);
       
       const performAutoSearch = async () => {
@@ -145,7 +148,8 @@ export function PublicSearch({
         setPage(1);
         
         try {
-          const res = await searchPublicTaxData(initialQuery, tahunPajak, 1);
+          const res = await searchPublicTaxData(initialQuery, tahunPajak, 1, 10, turnstileToken || undefined);
+          resetTurnstile();
           if (res.success) {
             const data = res.data || [];
             setResults(data);
@@ -215,7 +219,7 @@ export function PublicSearch({
       
       performAutoSearch();
     }
-  }, [initialQuery, tahunPajak]);
+  }, [initialQuery, tahunPajak, turnstileSiteKey, turnstileToken, resetTurnstile]);
 
 
 
@@ -227,7 +231,17 @@ export function PublicSearch({
   const handleSearch = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!query.trim()) return;
-    
+    if (turnstileSiteKey && !turnstileToken) {
+      setHasSearched(true);
+      setMessage(
+        turnstileStatus === "error"
+          ? "Verifikasi keamanan gagal dimuat. Ketuk tombol coba lagi di atas, lalu cari kembali."
+          : "Tunggu verifikasi keamanan selesai, lalu ketuk Cari Data lagi."
+      );
+      if (turnstileStatus === "error") resetTurnstile();
+      return;
+    }
+
     setLoading(true);
     setHasSearched(true);
     setMessage("");
@@ -648,7 +662,7 @@ export function PublicSearch({
               </div>
               <Button 
                 type="submit" 
-                disabled={loading || (!!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && !turnstileToken)} 
+                disabled={loading} 
                 className={`h-12 w-full sm:w-32 rounded-2xl font-bold shadow-lg ${btnCls}`}
               >
                 {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : "Cari Data"}

@@ -99,13 +99,15 @@ function PublicThemeInner({
 export function PublicThemeWrapper({
   children,
   className,
+  turnstileSiteKey,
 }: {
   children: React.ReactNode;
   className?: string;
+  turnstileSiteKey?: string | null;
 }) {
   return (
     <PublicThemeProvider>
-      <PublicTurnstileProvider>
+      <PublicTurnstileProvider siteKey={turnstileSiteKey}>
         <PublicThemeInner className={className}>{children}</PublicThemeInner>
       </PublicTurnstileProvider>
     </PublicThemeProvider>

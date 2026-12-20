@@ -7,6 +7,7 @@ import { usePublicThemeContext } from "./public-theme-provider";
 export type TurnstileStatus = "loading" | "success" | "error" | "expired" | "idle";
 
 interface PublicTurnstileContextValue {
+  siteKey: string | null;
   turnstileToken: string | null;
   resetTurnstile: () => void;
   turnstileContainerRef: React.RefObject<HTMLDivElement | null>;
@@ -14,16 +15,23 @@ interface PublicTurnstileContextValue {
 }
 
 const PublicTurnstileContext = createContext<PublicTurnstileContextValue>({
+  siteKey: null,
   turnstileToken: null,
   resetTurnstile: () => {},
   turnstileContainerRef: { current: null },
   turnstileStatus: "idle",
 });
 
-export function PublicTurnstileProvider({ children }: { children: React.ReactNode }) {
+export function PublicTurnstileProvider({ children, siteKey }: { children: React.ReactNode; siteKey?: string | null }) {
+  // Sitekey dibaca server saat runtime lalu diteruskan ke sini. JANGAN andalkan
+  // NEXT_PUBLIC_* di client: nilai itu dibekukan saat build, jadi artefak hasil
+  // build di luar server (copy .next/standalone) bisa tidak membawanya sementara
+  // TURNSTILE_SECRET_KEY di server tetap menuntut token -> widget hilang,
+  // pencarian selalu ditolak "Verifikasi Turnstile diperlukan".
+  const turnstileSiteKey = siteKey?.trim() || null;
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileStatus, setTurnstileStatus] = useState<TurnstileStatus>(
-    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ? "loading" : "idle"
+    turnstileSiteKey ? "loading" : "idle"
   );
   const turnstileContainerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
@@ -35,7 +43,7 @@ export function PublicTurnstileProvider({ children }: { children: React.ReactNod
       typeof window !== "undefined" &&
       (window as any).turnstile &&
       turnstileContainerRef.current &&
-      process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
+      turnstileSiteKey
     ) {
       try {
         // Hapus widget lama jika sudah ada
@@ -54,8 +62,8 @@ export function PublicTurnstileProvider({ children }: { children: React.ReactNod
         setTurnstileStatus("loading");
         
         const id = (window as any).turnstile.render(turnstileContainerRef.current, {
-          sitekey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
-          appearance: "interaction-only", // Invisible secara visual oleh default
+          sitekey: turnstileSiteKey,
+          appearance: "always", // Selalu tampil: warga harus melihat verifikasinya, bukan widget gaib
           callback: (token: string) => {
             console.log("[Turnstile Provider] Token received successfully.");
             setTurnstileToken(token);
@@ -78,10 +86,10 @@ export function PublicTurnstileProvider({ children }: { children: React.ReactNod
         console.error("Turnstile render error:", e);
         setTurnstileStatus("error");
       }
-    } else if (!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) {
+    } else if (!turnstileSiteKey) {
       setTurnstileStatus("idle");
     }
-  }, [isDark]);
+  }, [isDark, turnstileSiteKey]);
 
   const resetTurnstile = useCallback(() => {
     if (typeof window !== "undefined" && (window as any).turnstile && widgetIdRef.current) {
@@ -99,6 +107,14 @@ export function PublicTurnstileProvider({ children }: { children: React.ReactNod
     }
   }, [initTurnstile]);
 
+  useEffect(() => {
+    if (!turnstileSiteKey || turnstileToken) return;
+    const timer = setTimeout(() => {
+      setTurnstileStatus((s) => (s === "success" ? s : "error"));
+    }, 20000);
+    return () => clearTimeout(timer);
+  }, [turnstileSiteKey, turnstileToken, turnstileStatus]);
+
   // Render ulang jika script sudah ter-load dan ref/theme berubah
   useEffect(() => {
     if (typeof window !== "undefined" && (window as any).turnstile) {
@@ -107,15 +123,16 @@ export function PublicTurnstileProvider({ children }: { children: React.ReactNod
   }, [initTurnstile]);
 
   return (
-    <PublicTurnstileContext.Provider value={{ turnstileToken, resetTurnstile, turnstileContainerRef, turnstileStatus }}>
+    <PublicTurnstileContext.Provider value={{ siteKey: turnstileSiteKey, turnstileToken, resetTurnstile, turnstileContainerRef, turnstileStatus }}>
       {children}
-      {process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && (
+      {turnstileSiteKey && (
         <>
           {/* Script dimuat secara terpusat */}
           <Script
             src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
             strategy="afterInteractive"
             onLoad={initTurnstile}
+            onError={() => setTurnstileStatus("error")}
           />
         </>
       )}
