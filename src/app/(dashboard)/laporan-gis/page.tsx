@@ -16,8 +16,7 @@ import { MapPin, AlertTriangle, CheckCircle2, Info, Database } from "lucide-reac
 import { DashboardFilters } from "@/components/dashboard/dashboard-filters";
 import { LaporanGisFilters } from "./laporan-gis-filters";
 import { LaporanGisPagination } from "./laporan-gis-pagination";
-import fs from "fs";
-import path from "path";
+import { readWpJson } from "@/lib/wp-map";
 
 export default async function LaporanGisPage({
   searchParams,
@@ -48,22 +47,16 @@ export default async function LaporanGisPage({
   const page = parseInt(params.page || "1");
   const limit = 25; // items per page
 
-  // Baca NOP dari wp.json
-  const wpJsonPath = path.join(process.cwd(), "public/maps/wp.json");
+  // Baca NOP dari peta WP privat (storage, bukan public/)
   const gisNops = new Set<string>();
   const gisNopMap = new Map<string, string>(); // cleanNop -> fullNop
-  if (fs.existsSync(wpJsonPath)) {
-    try {
-      const wpData = JSON.parse(fs.readFileSync(wpJsonPath, "utf-8"));
-      for (const f of wpData.features || []) {
-        const fullNop = f.properties?.fullNop || "";
-        const clean = fullNop.replace(/\D/g, "");
-        if (clean) {
-          gisNops.add(clean);
-          gisNopMap.set(clean, fullNop);
-        }
-      }
-    } catch {}
+  for (const f of readWpJson().features || []) {
+    const fullNop = f.properties?.fullNop || "";
+    const clean = fullNop.replace(/\D/g, "");
+    if (clean) {
+      gisNops.add(clean);
+      gisNopMap.set(clean, fullNop);
+    }
   }
 
   // Ambil semua NOP dari database
@@ -257,7 +250,7 @@ export default async function LaporanGisPage({
           <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
           <div className="text-sm text-amber-800">
             <p className="font-bold mb-1">Terdapat {totalItems} NOP sesuai filter yang belum memiliki koordinat GIS.</p>
-            <p>Bidang-bidang ini tidak akan tampil di Peta Bidang WP. Untuk menampilkannya, bidang tanah perlu didigitasi dan ditambahkan ke berkas <code className="bg-amber-100 px-1 rounded">public/maps/wp.json</code> menggunakan fitur Geoman pada halaman Peta Wilayah.</p>
+            <p>Bidang-bidang ini tidak akan tampil di Peta Bidang WP. Untuk menampilkannya, bidang tanah perlu didigitasi dan ditambahkan ke berkas peta WP privat di server menggunakan fitur Geoman pada halaman Peta Wilayah.</p>
           </div>
         </div>
       )}

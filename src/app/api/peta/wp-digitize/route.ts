@@ -2,21 +2,7 @@ import { NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import fs from "fs";
-import path from "path";
-
-const WP_JSON_PATH = path.join(process.cwd(), "public/maps/wp.json");
-
-function readWpJson() {
-  if (!fs.existsSync(WP_JSON_PATH)) {
-    return { type: "FeatureCollection", features: [] };
-  }
-  return JSON.parse(fs.readFileSync(WP_JSON_PATH, "utf-8"));
-}
-
-function writeWpJson(data: any) {
-  fs.writeFileSync(WP_JSON_PATH, JSON.stringify(data), "utf-8");
-}
+import { readWpJson, writeWpJson } from "@/lib/wp-map";
 
 // POST - Tambah polygon baru ke wp.json
 export async function POST(req: Request) {

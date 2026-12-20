@@ -82,7 +82,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const pin = searchParams.get('pin');
 
     const session = await getServerSession(authOptions);
-    let isOfficer = Boolean(session?.user);
+    const sessionRole = (session?.user as any)?.role;
+    let isOfficer = sessionRole === "ADMIN" || sessionRole === "PENARIK";
     if (!isOfficer) {
       try {
         await requireMobileAuth(req);
@@ -97,6 +98,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         isCitizenAuthorized = true;
       }
     }
+    // Kwitansi berisi nama/NOP lengkap/alamat/nominal: tidak boleh
+    // dienumerasi publik lewat id urut. Petugas login (web/Android
+    // ber-token) atau warga dengan PIN NOP-nya saja.
+    if (!isOfficer && !isCitizenAuthorized) {
+      return new Response("Kwitansi hanya untuk petugas login atau warga dengan PIN NOP.", { status: 401 });
+    }
 
     let officerName = null;
     let officerSignatureUrl = null;
@@ -107,7 +114,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       });
       if (officer) {
         // If caller is an active officer or citizen with valid PIN or assigned collector
-        if (isOfficer || isCitizenAuthorized || officer.role === "ADMIN" || tax.penarikId === officer.id) {
+        if (isOfficer || isCitizenAuthorized) {
           officerName = officer.name || officer.username;
           if (officer.signatureUrl) {
             officerSignatureUrl = await getLocalImageBase64(formatSignatureUrl(officer.signatureUrl)!);

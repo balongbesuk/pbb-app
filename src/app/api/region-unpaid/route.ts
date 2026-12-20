@@ -6,6 +6,9 @@ import { getNopVariations } from "@/lib/utils";
 import { requireMobileAuth } from "@/lib/mobile-auth";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/request-ip";
+import { maskNamaWp } from "@/lib/wp-map";
 
 const unpaidCache = new Map<string, { data: any; expiry: number }>();
 
@@ -39,7 +42,8 @@ export async function GET(req: Request) {
         isOfficer = true;
       } else {
         const session = await getServerSession(authOptions);
-        if (session?.user) {
+        const role = (session?.user as any)?.role;
+        if (role === "ADMIN" || role === "PENARIK") {
           isOfficer = true;
         } else {
           await requireMobileAuth(req);
@@ -82,8 +86,15 @@ export async function GET(req: Request) {
     const dusun = searchParams.get("dusun");
     const blok = searchParams.get("blok");
 
-    const page = parseInt(searchParams.get("page") || "1");
-    const limit = parseInt(searchParams.get("limit") || "20");
+    const page = Math.max(1, parseInt(searchParams.get("page") || "1") || 1);
+    const limit = Math.min(20, Math.max(1, parseInt(searchParams.get("limit") || "20") || 20));
+
+    if (!isOfficer) {
+      const rl = await checkRateLimit(`region-unpaid:${getClientIp(req)}`, { limit: 30, windowMs: 60 * 1000 });
+      if (!rl.allowed) {
+        return NextResponse.json({ error: "Terlalu banyak permintaan. Coba lagi nanti." }, { status: 429 });
+      }
+    }
     const search = searchParams.get("search") || "";
     const skip = (page - 1) * limit;
 
@@ -132,11 +143,17 @@ export async function GET(req: Request) {
           bapendaPaymentUrl: true,
           bapendaRegionName: true,
           isJombangBapenda: true,
+          enablePublicGis: true,
+          showNominalPajak: true,
         }
       })
     ]);
 
-    const totalPiutang = aggregate._sum.ketetapan || 0;
+    if (!isOfficer && config && config.enablePublicGis === false) {
+      return NextResponse.json({ error: "Peta publik dinonaktifkan." }, { status: 403 });
+    }
+    const showNominal = isOfficer || (config?.showNominalPajak ?? false);
+    const totalPiutang = showNominal ? (aggregate._sum.ketetapan || 0) : 0;
     const totalCount = aggregate._count.id || 0;
 
     const unpaidWP = await prisma.taxData.findMany({
@@ -156,9 +173,15 @@ export async function GET(req: Request) {
       skip,
     });
 
-    const mappedWP = unpaidWP.map(wp => ({
-      ...wp,
-      nop: isOfficer ? wp.nop : maskNop(wp.nop)
+    const mappedWP = unpaidWP.map(wp => isOfficer ? wp : ({
+      id: wp.id,
+      nop: maskNop(wp.nop),
+      namaWp: maskNamaWp(wp.namaWp),
+      ketetapan: showNominal ? wp.ketetapan : 0,
+      alamatObjek: [wp.dusun, wp.rt ? `RT ${wp.rt}` : "", wp.rw ? `RW ${wp.rw}` : ""].filter(Boolean).join(" "),
+      rt: wp.rt,
+      rw: wp.rw,
+      dusun: wp.dusun,
     }));
 
     const responsePayload = {

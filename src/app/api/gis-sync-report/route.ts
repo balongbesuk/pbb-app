@@ -3,8 +3,7 @@ export const dynamic = "force-dynamic";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import fs from "fs";
-import path from "path";
+import { readWpJson } from "@/lib/wp-map";
 
 export async function GET(req: Request) {
   const session = await getServerSession(authOptions);
@@ -15,17 +14,10 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const tahun = parseInt(searchParams.get("tahun") || new Date().getFullYear().toString());
 
-  // Baca NOP dari wp.json
-  const wpJsonPath = path.join(process.cwd(), "public/maps/wp.json");
-  let gisNops = new Set<string>();
-  if (fs.existsSync(wpJsonPath)) {
-    try {
-      const wpData = JSON.parse(fs.readFileSync(wpJsonPath, "utf-8"));
-      gisNops = new Set<string>(
-        (wpData.features || []).map((f: any) => (f.properties?.fullNop || "").replace(/\D/g, ""))
-      );
-    } catch {}
-  }
+  // Baca NOP dari peta WP privat (storage, bukan public/)
+  const gisNops = new Set<string>(
+    (readWpJson().features || []).map((f: any) => (f.properties?.fullNop || "").replace(/\D/g, ""))
+  );
 
   // Ambil semua NOP dari database
   const dbWps = await prisma.taxData.findMany({

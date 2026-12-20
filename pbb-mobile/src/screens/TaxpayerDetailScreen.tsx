@@ -8,7 +8,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import type { ScreenProps } from '../types/navigation';
-import { authenticatedFetch, joinServerUrl, formatCurrency } from '../utils/server';
+import { authenticatedFetch, getAuthHeaders, joinServerUrl, formatCurrency } from '../utils/server';
 import { ScalableButton } from '../components/ScalableButton';
 import { AppScreenHeader } from '../components/AppScreenHeader';
 import { AppActionCard } from '../components/AppActionCard';
@@ -122,7 +122,8 @@ export default function TaxpayerDetailScreen({ route, navigation }: ScreenProps<
       const url = joinServerUrl(serverUrl, `/api/cetak-kwitansi/${taxpayer.id}?officerId=${user?.id || ''}`);
       const fileUri = `${FileSystem.documentDirectory}kwitansi_${taxpayer.nop}.png`;
 
-      const { uri } = await FileSystem.downloadAsync(url, fileUri);
+      const headers = await getAuthHeaders();
+      const { uri } = await FileSystem.downloadAsync(url, fileUri, { headers: headers as Record<string, string> });
 
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, {

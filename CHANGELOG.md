@@ -1,5 +1,12 @@
 # Changelog
 
+## v10.5.1 - 2026-12-20: Tutup Bocor Publik PBB (cek warga tetap jalan)
+
+- Peta bidang WP (NOP lengkap + nama) tidak lagi disajikan dari `public/maps/wp.json`; disimpan di storage privat dan hanya disajikan ke petugas login (web ADMIN/PENARIK atau Android ber-token) lewat `/api/peta/wp`. Digitasi, laporan GIS, dan sinkron GIS membaca dari storage privat.
+- `/api/region-unpaid` publik: menghormati toggle `enablePublicGis`, rate-limit 30/menit/IP, limit maks 20, nama disamarkan, alamat hanya dusun/RT/RW, nominal mengikuti toggle `showNominalPajak`. Petugas login tidak berubah.
+- Pencarian publik warga tetap pakai NOP yang dipegang: pageSize maks 20, nama disamarkan sebagian, alamat dusun/RT/RW, nominal mengikuti toggle, nomor HP petugas tidak dikirim.
+- Kwitansi `/api/cetak-kwitansi/[id]` wajib petugas login atau warga dengan PIN NOP; enumerasi id urut tanpa login ditolak 401. Aplikasi Android kini mengirim token login saat mengunduh kwitansi (APK lama perlu diperbarui untuk fitur kwitansi).
+
 ## v10.5.0 (Web & PBB Mobile APK) - 2026-11-07: Security Hardening, Audit Fixes, Mobile Alih Tugas Sync & Performance Optimization
 
 Pembaruan komprehensif ini menyeragamkan versi aplikasi Web Dashboard & PBB Mobile (APK) ke **v10.5.0** secara terintegrasi. Fokus rilis meliputi penguatan keamanan (Security Hardening) berbasis audit kode mendalam, integritas sinkronisasi data spasial pada modul alih tugas Android PBB Mobile, ketahanan backup basis data SQLite, optimasi performa *first-load* landing page via code-splitting, serta perapian dependensi dan stabilitas sistem. Akses publik bagi warga desa untuk mengecek status pajak PBB melalui website portal desa maupun aplikasi Android tetap dipertahankan cepat dan mudah tanpa memerlukan login.

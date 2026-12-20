@@ -551,7 +551,7 @@ export function RegionMap({
           if (!active) return;
           const fetchWpGeoJson = wpData
             ? Promise.resolve(wpData)
-            : fetch(`/maps/wp.json?v=${Date.now()}`).then((res) => {
+            : fetch(`/api/peta/wp?v=${Date.now()}`).then((res) => {
                 if (!res.ok) throw new Error("Gagal memuat peta bidang");
                 return res.json();
               });

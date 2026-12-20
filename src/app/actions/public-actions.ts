@@ -8,6 +8,7 @@ import { generateArchiveToken } from "@/lib/archive-token";
 import { getNopVariations } from "@/lib/utils";
 import { getClientIp } from "@/lib/request-ip";
 import { verifyTaxPin, maskNop } from "@/lib/pin-verification";
+import { maskNamaWp } from "@/lib/wp-map";
 
 /**
  * Konfigurasi Rate Limit untuk pencarian publik.
@@ -111,6 +112,8 @@ export async function searchPublicTaxData(
     const searchQuery = query.trim();
     const finalVariations = getNopVariations(searchQuery);
 
+    pageSize = Math.min(20, Math.max(1, pageSize || 10));
+    page = Math.max(1, page || 1);
     const skip = (page - 1) * pageSize;
 
     // Cari berdasarkan NOP (exact/partial) atau Nama WP (partial)
@@ -184,12 +187,12 @@ export async function searchPublicTaxData(
       return {
         id: r.id,
         nop: maskNop(r.nop), // MASKED NOP FOR PUBLIC DISPLAY
-        namaWp: r.namaWp, // Nama tidak disensor sesuai keinginan user (SEC-04)
-        alamat: r.alamatObjek, // Alamat tidak disensor (SEC-04)
+        namaWp: maskNamaWp(r.namaWp),
+        alamat: [r.dusun, r.rt ? `RT ${r.rt}` : "", r.rw ? `RW ${r.rw}` : ""].filter(Boolean).join(" "),
         luasTanah: r.luasTanah,
         luasBangunan: r.luasBangunan,
-        tagihan: r.sisaTagihan,
-        ketetapan: r.ketetapan,
+        tagihan: config?.showNominalPajak ? r.sisaTagihan : 0,
+        ketetapan: config?.showNominalPajak ? r.ketetapan : 0,
         status: r.paymentStatus,
         updatedAt: r.updatedAt,
         tanggalBayar: r.tanggalBayar,
@@ -201,7 +204,7 @@ export async function searchPublicTaxData(
         rw: r.rw,
         petugas: r.penarik ? {
           nama: r.penarik.name,
-          kontak: r.penarik.phoneNumber || "Tidak ada nomor",
+          kontak: "Tidak ada nomor",
           wilayah: `${r.penarik.dusun || ""} RT ${r.penarik.rt || "-"} RW ${r.penarik.rw || "-"}`,
         } : null
       };
