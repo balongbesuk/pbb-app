@@ -24,7 +24,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { formatCurrency, cn } from "@/lib/utils";
 import { TrendingUp, CheckCircle2, ChevronDown, Download, Map as MapIcon } from "lucide-react";
-import { toPng } from "html-to-image";
 import type { StatusPieChartItem } from "@/types/app";
 
 interface RwGroupStat {
@@ -88,6 +87,7 @@ export function RWBarChart({ data }: { data: RwGroupStat[] }) {
   const handleDownload = async () => {
     if (!chartRef.current) return;
     try {
+      const { toPng } = await import("html-to-image");
       const dataUrl = await toPng(chartRef.current, {
         cacheBust: true,
         pixelRatio: 2,
@@ -160,6 +160,7 @@ export function StatusPieChart({ data }: { data: StatusPieChartItem[] }) {
   const handleDownload = async () => {
     if (!chartRef.current) return;
     try {
+      const { toPng } = await import("html-to-image");
       const dataUrl = await toPng(chartRef.current, {
         cacheBust: true,
         pixelRatio: 2,
@@ -269,6 +270,7 @@ export function TrendAnalysisChart({ data, tahun }: { data: MonthlyPayment[], ta
     try {
       const fileName = `tren-realisasi-${view === 'month' ? months[selectedMonth] : 'tahunan'}-${new Date().getFullYear()}.png`;
       
+      const { toPng } = await import("html-to-image");
       const dataUrl = await toPng(chartRef.current, {
         cacheBust: true,
         pixelRatio: 2,

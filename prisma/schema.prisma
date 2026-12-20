@@ -43,6 +43,8 @@ model User {
   receivedTransferRequests TransferRequest[] @relation("Receiver")
   
   auditLogs     AuditLog[]
+  paymentLedger PaymentLedger[] @relation("LedgerActor")
+  mobileSyncOperations MobileSyncOperation[]
   pushSubscriptions PushSubscription[]
   webPushSubscriptions WebPushSubscription[]
 
@@ -78,6 +80,8 @@ model TaxData {
   penarik         User?     @relation("PenarikPajak", fields: [penarikId], references: [id], onDelete: SetNull)
 
   transferRequests TransferRequest[]
+  paymentLedger    PaymentLedger[]
+  mobileSyncOperations MobileSyncOperation[]
 
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
@@ -231,3 +235,53 @@ model WebPushSubscription {
   @@index([userId])
 }
 
+
+// Catatan pembayaran (ledger): satu baris per perubahan status bayar /
+// nominal pembayaran. Snapshot NOP+tahun disimpan agar riwayat tetap
+// terbaca walau baris TaxData dihapus (relasi SetNull, bukan Cascade).
+model PaymentLedger {
+  id             String         @id @default(cuid())
+  taxDataId      Int?
+  taxData        TaxData?       @relation(fields: [taxDataId], references: [id], onDelete: SetNull)
+  nop            String
+  tahun          Int
+  namaWp         String?
+  fromStatus     PaymentStatus?
+  toStatus       PaymentStatus
+  amountBefore   Float          @default(0)
+  amountAfter    Float          @default(0)
+  sisaBefore     Float          @default(0)
+  sisaAfter      Float          @default(0)
+  tanggalBayar   DateTime?
+  tempatBayar    String?
+  // MANUAL | BULK | MOBILE | BAPENDA_SYNC | IMPORT | CREATE_MANUAL | EDIT_MANUAL
+  source         String
+  actorId        String?
+  actor          User?          @relation("LedgerActor", fields: [actorId], references: [id], onDelete: SetNull)
+  actorName      String?
+  note           String?
+  createdAt      DateTime       @default(now())
+
+  @@index([taxDataId, createdAt])
+  @@index([nop, tahun, createdAt])
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([source, createdAt])
+}
+
+// Kunci idempotensi sinkron antrean offline petugas Android: satu
+// clientOpId hanya diterapkan sekali, kirim ulang mengembalikan hasil lama.
+model MobileSyncOperation {
+  id         String        @id @default(cuid())
+  clientOpId String        @unique
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  taxId      Int
+  taxData    TaxData       @relation(fields: [taxId], references: [id], onDelete: Cascade)
+  status     PaymentStatus
+  outcome    String        // APPLIED, ALREADY, CONFLICT
+  createdAt  DateTime      @default(now())
+
+  @@index([taxId, createdAt])
+  @@index([userId, createdAt])
+}

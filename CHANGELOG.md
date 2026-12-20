@@ -1,5 +1,33 @@
 # Changelog
 
+## v10.6.0 - 2026-12-20: Backup/restore utuh + ledger pembayaran, antrean offline petugas, optimasi lanjutan
+
+### Backup, restore, dan catatan pembayaran
+
+- **Backup Utuh** (Pengaturan > Backup & Restore, khusus ADMIN): database (snapshot SQLite konsisten), `public/uploads`, arsip digital, peta, manifest checksum SHA-256, dan `env.template` tanpa rahasia — `.env` asli tidak pernah ikut backup.
+- Restore (web maupun CLI `scripts/restore-database-from-backup.mjs`) memvalidasi checksum + database di staging, membuat backup pengaman `backups/pre-restore-*.zip`, mengganti tiap bagian secara utuh (swap + rollback otomatis bila gagal di tengah), dan tetap menerima backup format lama. Restore backup lama otomatis dibuatkan tabel `PaymentLedger` dan `MobileSyncOperation` bila belum ada.
+- **Ledger pembayaran** (tabel `PaymentLedger`): satu baris per perubahan status/nominal bayar — manual web, massal, petugas Android (termasuk sinkron antrean offline), sinkron Bapenda, impor Excel/DHKP, tambah/edit manual — ditulis dalam transaksi yang sama dengan perubahan datanya. Riwayat pembayaran tampil di detail WP.
+
+### Antrean offline petugas Android
+
+- Aplikasi petugas (Expo) menyimpan perubahan status pembayaran ke antrean di HP (AsyncStorage) saat offline dan menyinkronkannya otomatis saat aplikasi dibuka/kembali ke depan, daftar WP difokuskan/di-refresh, atau tombol sinkron ditekan. Banner antrean + badge "Menunggu sinkron" tampil di daftar dan detail WP.
+- Endpoint `POST /api/mobile/officer/taxpayers/status` kini idempoten untuk antrean offline: `clientOpId` unik (tabel `MobileSyncOperation`) membuat kirim ulang tidak menerapkan perubahan/notifikasi dua kali; `baseStatus`/`baseUpdatedAt` membuat antrean basi ditolak `409 SYNC_CONFLICT` bila data server sudah berubah (mis. LUNAS dari sinkron Bapenda tidak diturunkan antrean lama) dan petugas memutuskan kirim paksa/buang dari banner detail WP. Tanggal bayar memakai waktu petugas menandai di lapangan bila masuk akal. Tanpa field baru, perilaku APK lama tetap sama.
+- Daftar WP petugas kini mengirim `updatedAt`/`tahun`/pembayaran sebagai basis deteksi konflik.
+- Cek warga NOP, sinkron Bapenda, dan SPOP/LSPOP tidak berubah.
+
+### Optimasi lanjutan
+
+- Library berat khusus server (cheerio, axios, docx, pdf-lib/pdf-parse/pdfjs-dist, adm-zip, busboy, expo-server-sdk, web-push, bcryptjs, ghostscript-wasm, togeojson, xmldom) ditandai `serverExternalPackages` agar tidak dibundel — build/output lebih ringan.
+- Ikon aplikasi/favicon/push-icon diperkecil (favicon 122 KB -> 4 KB, icon 122 KB -> 23 KB, push-icon 104 KB -> 14 KB); dependensi animasi tak terpakai (`tailwindcss-animate`, `tw-animate-css`) dibuang.
+- Halaman dashboard/data-pajak dan komponen tabel/grafik/kwitansi dirapikan pemuatannya.
+
+### Catatan deploy
+
+- **Migrasi DB wajib bersama kode**: dua tabel baru `PaymentLedger` dan `MobileSyncOperation` (`prisma migrate deploy`/`db push`) harus dibuat sebelum/seiring kode v10.6.0 jalan; tanpa itu pencatatan pembayaran dan sinkron offline gagal.
+- APK petugas **belum dibangun ulang** untuk antrean offline; perlu build EAS/lokal dan uji di HP petugas (mode pesawat -> tandai lunas -> online -> terkirim; konflik Bapenda) sebelum fitur offline dipakai. APK lama tetap kompatibel.
+- Dependensi `pbb-mobile` diperbarui (cross-spawn, terser, joi/eas-cli dari PR #132/#133/#136).
+- Cek warga NOP, sinkron Bapenda, dan SPOP/LSPOP tidak berubah.
+
 ## v10.5.5 - 2026-12-20: Optimasi performa Next.js
 
 - Halaman publik lebih ringan: dialog SPOP/LSPOP, mutasi SPPT, SPPT baru, tagihan, dan kwitansi (termasuk `html-to-image`) dimuat terpisah saat dibuka, bukan di bundle awal cek warga. Notifikasi sosial (`framer-motion`) juga dimuat terpisah.

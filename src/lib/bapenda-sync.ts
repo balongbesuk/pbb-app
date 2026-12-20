@@ -4,6 +4,7 @@ import { formatDottedNop } from "@/lib/utils";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { notifyUser, notifyNopSubscribers } from "@/lib/push-notification";
 import axios from "axios";
+import { buildPaymentLedgerEntry, recordPaymentLedger } from "@/lib/payment-ledger";
 
 const PUBLIC_BAPENDA_RATE_LIMIT = {
   limit: 10,
@@ -117,10 +118,15 @@ export async function syncBapendaStatus({
     },
     select: {
       id: true,
+      nop: true,
       namaWp: true,
       penarikId: true,
       ketetapan: true,
       paymentStatus: true,
+      pembayaran: true,
+      sisaTagihan: true,
+      tanggalBayar: true,
+      tempatBayar: true,
     },
   });
 
@@ -224,9 +230,9 @@ export async function syncBapendaStatus({
   if (isLunas) {
     const parsedTgl = paymentDateStr ? parseBapendaDate(paymentDateStr) : new Date();
 
-    await prisma.$transaction(
-      unpaidRecords.map((record) =>
-        prisma.taxData.update({
+    await prisma.$transaction(async (tx) => {
+      for (const record of unpaidRecords) {
+        await tx.taxData.update({
           where: { id: record.id },
           data: {
             paymentStatus: "LUNAS",
@@ -236,9 +242,27 @@ export async function syncBapendaStatus({
             tempatBayar: "Bapenda (Auto-Sync)",
             updatedAt: new Date(),
           },
-        }),
-      ),
-    );
+        });
+      }
+      await recordPaymentLedger(
+        tx,
+        unpaidRecords.map((record) =>
+          buildPaymentLedgerEntry(
+            { ...record, tahun },
+            {
+              ...record,
+              tahun,
+              paymentStatus: "LUNAS",
+              pembayaran: record.ketetapan,
+              sisaTagihan: 0,
+              tanggalBayar: parsedTgl,
+              tempatBayar: "Bapenda (Auto-Sync)",
+            },
+            { source: "BAPENDA_SYNC", actorName: "Bapenda (Auto-Sync)" }
+          )
+        )
+      );
+    });
 
     const detailsText = `Auto-Sync Bapenda: Wajib Pajak NOP ${cleanNop} (${taxRecords[0]?.namaWp || "Seseorang"}) telah LUNAS pada ${paymentDateStr || "Bapenda"}`;
 

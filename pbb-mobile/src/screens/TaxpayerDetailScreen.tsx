@@ -14,6 +14,7 @@ import { AppScreenHeader } from '../components/AppScreenHeader';
 import { AppActionCard } from '../components/AppActionCard';
 import { AppModalCard } from '../components/AppModalCard';
 import { useServerHealth } from '../utils/hooks';
+import { enqueuePaymentChange, resolveQueuedOp, subscribeOfflineQueue, syncOfflineQueue, type QueuedPaymentOp, type QueuedPaymentStatus } from '../utils/offline-queue';
 import { appTheme, statusTone } from '../theme/app-theme';
 
 export default function TaxpayerDetailScreen({ route, navigation }: ScreenProps<'TaxpayerDetail'>) {
@@ -35,6 +36,11 @@ export default function TaxpayerDetailScreen({ route, navigation }: ScreenProps<
   const [statusModal, setStatusModal] = useState({ visible: false, type: 'success' as 'success' | 'error', message: '' });
   const [syncModal, setSyncModal] = useState<{ visible: boolean; type: 'success' | 'unpaid' | 'error'; message: string }>({ visible: false, type: 'success', message: '' });
   const [actionSheetVisible, setActionSheetVisible] = useState(false);
+  const [queuedOps, setQueuedOps] = useState<QueuedPaymentOp[]>([]);
+  const myQueuedOps = queuedOps.filter((op) => op.taxId === taxpayer.id);
+  const conflictOp = myQueuedOps.find((op) => op.state !== 'pending');
+
+  useEffect(() => subscribeOfflineQueue(setQueuedOps), []);
 
   const { health, checkHealth } = useServerHealth(serverUrl);
 
@@ -44,23 +50,72 @@ export default function TaxpayerDetailScreen({ route, navigation }: ScreenProps<
   const isLunas = taxpayer.paymentStatus === 'LUNAS';
   const tone = statusTone[taxpayer.paymentStatus as keyof typeof statusTone] || statusTone.PIUTANG;
 
+  // Perubahan status selalu masuk antrean HP dulu (aman offline), lalu
+  // dicoba sinkron saat itu juga. Server mengakui lewat clientOpId;
+  // konflik tidak menimpa data server dan harus diputuskan petugas.
   const handleStatusUpdate = async (s: string) => {
     setActionSheetVisible(false); setUpdating(true);
     try {
-      const r = await authenticatedFetch(serverUrl, '/api/mobile/officer/taxpayers/status', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ taxId: taxpayer.id, status: s })
+      const op = await enqueuePaymentChange({
+        serverUrl,
+        userId: user?.id || '',
+        taxpayer,
+        status: s as QueuedPaymentStatus,
       });
-      const d = await r.json();
-      if (d.success) {
-        setTaxpayer(d.data);
-        if (route.params.onUpdate) route.params.onUpdate(d.data);
-        setStatusModal({ visible: true, type: 'success', message: d.message });
+      const optimistic = {
+        ...taxpayer,
+        paymentStatus: s,
+        pembayaran: s === 'LUNAS' ? taxpayer.ketetapan : 0,
+        sisaTagihan: s === 'LUNAS' ? 0 : taxpayer.ketetapan,
+      };
+      setTaxpayer(optimistic);
+      if (route.params.onUpdate) route.params.onUpdate(optimistic);
+
+      const summary = await syncOfflineQueue(serverUrl);
+      const outcome = summary.outcomes.find((o) => o.taxId === taxpayer.id);
+      if (outcome?.outcome === 'synced' && outcome.data) {
+        const merged = { ...taxpayer, ...outcome.data };
+        setTaxpayer(merged);
+        if (route.params.onUpdate) route.params.onUpdate(merged);
+        setStatusModal({ visible: true, type: 'success', message: outcome.message || 'Status berhasil disimpan ke server.' });
+      } else if (outcome?.outcome === 'conflict') {
+        setStatusModal({ visible: true, type: 'error', message: `${outcome.message || 'Data di server sudah berubah.'} Antrean tersimpan di HP — putuskan lewat banner di halaman ini.` });
+      } else if (outcome?.outcome === 'error') {
+        setStatusModal({ visible: true, type: 'error', message: outcome.message || 'Server menolak perubahan. Antrean tersimpan di HP.' });
+      } else {
+        setStatusModal({ visible: true, type: 'success', message: 'Tersimpan di HP (offline). Akan terkirim otomatis saat ada koneksi.' });
       }
-      else setStatusModal({ visible: true, type: 'error', message: d.error || 'Gagal menyimpan perubahan.' });
-    } catch (e) { setStatusModal({ visible: true, type: 'error', message: 'Terjadi kesalahan koneksi ke server.' }); }
+      void op;
+    } catch (e) { setStatusModal({ visible: true, type: 'error', message: 'Gagal menyimpan antrean di HP.' }); }
     finally { setUpdating(false); }
+  };
+
+  const handleResolveQueued = (op: QueuedPaymentOp, action: 'force' | 'discard') => {
+    Alert.alert(
+      action === 'force' ? 'Kirim paksa antrean?' : 'Buang antrean?',
+      action === 'force'
+        ? `Status server saat ini ${op.serverStatus || '-'}. Antrean Anda (${op.status}) akan diterapkan menimpanya.`
+        : 'Perubahan offline ini dibuang dan data server yang berlaku.',
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: action === 'force' ? 'Kirim paksa' : 'Buang',
+          style: action === 'force' ? 'default' : 'destructive',
+          onPress: async () => {
+            setUpdating(true);
+            try {
+              const summary = await resolveQueuedOp(serverUrl, op.clientOpId, action);
+              const outcome = summary?.outcomes.find((o) => o.taxId === taxpayer.id);
+              if (outcome?.outcome === 'synced' && outcome.data) {
+                const merged = { ...taxpayer, ...outcome.data };
+                setTaxpayer(merged);
+                if (route.params.onUpdate) route.params.onUpdate(merged);
+              }
+            } finally { setUpdating(false); }
+          },
+        },
+      ]
+    );
   };
 
   const handlePaymentCheck = async () => {
@@ -216,6 +271,44 @@ export default function TaxpayerDetailScreen({ route, navigation }: ScreenProps<
               </View>
             </View>
           </View>
+
+          {myQueuedOps.length > 0 && (
+            <View style={{ marginTop: 16, backgroundColor: conflictOp ? appTheme.colors.dangerSoft : appTheme.colors.warningSoft, borderRadius: 24, padding: 18, borderWidth: 1, borderColor: 'rgba(0,0,0,0.04)' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name={conflictOp ? 'alert-circle-outline' : 'cloud-offline-outline'} size={20} color={conflictOp ? appTheme.colors.danger : appTheme.colors.warning} />
+                <Text style={{ color: appTheme.colors.text, ...appTheme.typo.bodyBold, marginLeft: 10, flex: 1 }}>
+                  {conflictOp ? 'Antrean konflik dengan server' : `${myQueuedOps.length} perubahan menunggu sinkron`}
+                </Text>
+              </View>
+              <Text style={{ color: appTheme.colors.textMuted, ...appTheme.typo.caption, marginTop: 8 }}>
+                {conflictOp
+                  ? `Server: ${conflictOp.serverStatus || '-'} · Antrean Anda: ${conflictOp.status}. ${conflictOp.lastError || ''}`
+                  : 'Tersimpan aman di HP dan terkirim otomatis saat online.'}
+              </Text>
+              <View style={{ flexDirection: 'row', marginTop: 14, gap: 10 }}>
+                {conflictOp ? (
+                  <>
+                    <ScalableButton onPress={() => handleResolveQueued(conflictOp, 'force')} style={{ flex: 1 }}>
+                      <View style={{ backgroundColor: appTheme.colors.danger, borderRadius: 16, paddingVertical: 13, alignItems: 'center' }}>
+                        <Text style={{ color: 'white', ...appTheme.typo.bodyBold }}>Kirim paksa</Text>
+                      </View>
+                    </ScalableButton>
+                    <ScalableButton onPress={() => handleResolveQueued(conflictOp, 'discard')} style={{ flex: 1 }}>
+                      <View style={{ backgroundColor: appTheme.colors.surface, borderRadius: 16, paddingVertical: 13, alignItems: 'center' }}>
+                        <Text style={{ color: appTheme.colors.text, ...appTheme.typo.bodyBold }}>Buang antrean</Text>
+                      </View>
+                    </ScalableButton>
+                  </>
+                ) : (
+                  <ScalableButton onPress={async () => { setUpdating(true); try { await syncOfflineQueue(serverUrl); } finally { setUpdating(false); } }} style={{ flex: 1 }}>
+                    <View style={{ backgroundColor: appTheme.colors.primary, borderRadius: 16, paddingVertical: 13, alignItems: 'center' }}>
+                      <Text style={{ color: 'white', ...appTheme.typo.bodyBold }}>Sinkronkan sekarang</Text>
+                    </View>
+                  </ScalableButton>
+                )}
+              </View>
+            </View>
+          )}
 
           <Animated.View entering={FadeInDown.delay(300)}>
             <AppActionCard title="Pindahkan Alokasi" subtitle="Alihkan target ke petugas lapangan lain" icon="swap-horizontal-outline" iconColor={appTheme.colors.info} iconBg={appTheme.colors.infoSoft}

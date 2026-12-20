@@ -57,7 +57,13 @@ export async function GET(req: Request) {
           namaWp: true,
           alamatObjek: true,
           ketetapan: true,
+          pembayaran: true,
+          sisaTagihan: true,
+          tanggalBayar: true,
+          tahun: true,
           paymentStatus: true,
+          // Dasar deteksi konflik antrean offline di HP petugas.
+          updatedAt: true,
           rt: true,
           rw: true,
           dusun: true

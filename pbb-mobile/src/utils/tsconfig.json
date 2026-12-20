@@ -1,0 +1,10 @@
+{
+  // Agar inti antrean offline (murni, tanpa Expo) bisa diuji vitest dari root repo.
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "module": "esnext",
+    "moduleResolution": "bundler"
+  },
+  "include": ["offline-queue-core.ts"]
+}

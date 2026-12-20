@@ -7,7 +7,6 @@ import { Printer, X, CreditCard, User, Check, Loader2, Award, Landmark, Calendar
 import { formatCurrency, formatDateNoTime } from "@/lib/utils";
 import { getVillageConfig } from "@/app/actions/settings-actions";
 import { getCurrentUserSignature } from "@/app/actions/user-actions";
-import { toPng } from "html-to-image";
 import { toast } from "sonner";
 import { useSession } from "next-auth/react";
 
@@ -590,7 +589,8 @@ export function ReceiptDialog({ open, onOpenChange, item, adminFee: propAdminFee
     setIsDownloading(true);
     const toastId = toast.loading("Sedang menyiapkan file unduhan kwitansi...");
     
-    setTimeout(() => {
+    setTimeout(async () => {
+      const { toPng } = await import("html-to-image");
       toPng(receiptRef.current!, { 
         cacheBust: true,
         pixelRatio: 3, // High DPI for crisp look and printing quality

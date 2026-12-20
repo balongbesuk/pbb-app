@@ -25,12 +25,27 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "25mb",
     },
   },
+  // Lib berat khusus server: jangan dibundel, muat dari node_modules saat dipakai
   serverExternalPackages: [
     "@prisma/client",
     "@prisma/adapter-better-sqlite3",
     "better-sqlite3",
     "exceljs",
     "unzipper",
+    "cheerio",
+    "axios",
+    "docx",
+    "pdf-lib",
+    "pdf-parse",
+    "pdfjs-dist",
+    "adm-zip",
+    "busboy",
+    "expo-server-sdk",
+    "web-push",
+    "bcryptjs",
+    "@jspawn/ghostscript-wasm",
+    "togeojson",
+    "@xmldom/xmldom",
   ],
   async headers() {
     return [

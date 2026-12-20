@@ -1,4 +1,4 @@
-import { Suspense, type ReactNode } from "react";
+import { Suspense, cache, type ReactNode } from "react";
 import { prisma } from "@/lib/prisma";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -152,19 +152,31 @@ function SidebarCardSkeleton() {
   );
 }
 
-async function StatsHeroGridContainer({ tahun }: { tahun: number }) {
-  const aggregateRows = await prisma.$queryRaw<DashboardAggregateRow[]>`
+
+// Satu scan agregat dipakai StatsHero + StatusPie (cache per request)
+const getDashboardAggregate = cache(async (tahun: number) => {
+  const rows = await prisma.$queryRaw<DashboardAggregateRow[]>`
     SELECT
       COUNT(*) AS totalPajak,
       SUM(ketetapan) AS totalKetetapan,
       SUM(CASE WHEN paymentStatus = 'LUNAS' THEN pembayaran ELSE 0 END) AS totalPembayaranLunas,
       SUM(CASE WHEN paymentStatus = 'BELUM_LUNAS' THEN ketetapan ELSE 0 END) AS totalKetetapanBelumLunas,
       SUM(CASE WHEN paymentStatus = 'LUNAS' THEN 1 ELSE 0 END) AS countLunas,
-      SUM(CASE WHEN paymentStatus = 'BELUM_LUNAS' THEN 1 ELSE 0 END) AS countBelumLunas
+      SUM(CASE WHEN paymentStatus = 'BELUM_LUNAS' THEN 1 ELSE 0 END) AS countBelumLunas,
+      SUM(CASE WHEN paymentStatus = 'TIDAK_TERBIT' THEN 1 ELSE 0 END) AS countTidakTerbit,
+      SUM(CASE WHEN paymentStatus = 'SUSPEND' THEN 1 ELSE 0 END) AS countSengketa,
+      SUM(CASE WHEN luasTanah > 0 AND luasBangunan = 0 THEN 1 ELSE 0 END) AS tanahTanpaBangunan,
+      SUM(CASE WHEN luasTanah > 0 AND luasBangunan > 0 THEN 1 ELSE 0 END) AS tanahDenganBangunan,
+      SUM(luasTanah) AS totalLuasTanah,
+      SUM(luasBangunan) AS totalLuasBangunan
     FROM TaxData
     WHERE tahun = ${tahun}
   `;
-  const aggregate = aggregateRows[0];
+  return rows[0];
+});
+
+async function StatsHeroGridContainer({ tahun }: { tahun: number }) {
+  const aggregate = await getDashboardAggregate(tahun);
   const totalPajak = Number(aggregate?.totalPajak ?? 0);
   const totalNominal = Number(aggregate?.totalKetetapan ?? 0);
   const sudahDibayarValue = Number(aggregate?.totalPembayaranLunas ?? 0);
@@ -253,17 +265,7 @@ async function TrendAnalysisChartContainer({ tahun }: { tahun: number }) {
 }
 
 async function StatusPieChartContainer({ tahun }: { tahun: number }) {
-  const aggregateRows = await prisma.$queryRaw<DashboardAggregateRow[]>`
-    SELECT
-      COUNT(*) AS totalPajak,
-      SUM(CASE WHEN paymentStatus = 'LUNAS' THEN 1 ELSE 0 END) AS countLunas,
-      SUM(CASE WHEN paymentStatus = 'BELUM_LUNAS' THEN 1 ELSE 0 END) AS countBelumLunas,
-      SUM(CASE WHEN paymentStatus = 'TIDAK_TERBIT' THEN 1 ELSE 0 END) AS countTidakTerbit,
-      SUM(CASE WHEN paymentStatus = 'SUSPEND' THEN 1 ELSE 0 END) AS countSengketa
-    FROM TaxData
-    WHERE tahun = ${tahun}
-  `;
-  const aggregate = aggregateRows[0];
+  const aggregate = await getDashboardAggregate(tahun);
   const totalPajak = Number(aggregate?.totalPajak ?? 0);
   const sudahDibayarCount = Number(aggregate?.countLunas ?? 0);
   const belumDibayarCount = Number(aggregate?.countBelumLunas ?? 0);
@@ -382,16 +384,7 @@ async function TopPenariksContainer({ tahun }: { tahun: number }) {
 }
 
 async function PhysicalStatsGridContainer({ tahun }: { tahun: number }) {
-  const aggregateRows = await prisma.$queryRaw<DashboardAggregateRow[]>`
-    SELECT
-      SUM(CASE WHEN luasTanah > 0 AND luasBangunan = 0 THEN 1 ELSE 0 END) AS tanahTanpaBangunan,
-      SUM(CASE WHEN luasTanah > 0 AND luasBangunan > 0 THEN 1 ELSE 0 END) AS tanahDenganBangunan,
-      SUM(luasTanah) AS totalLuasTanah,
-      SUM(luasBangunan) AS totalLuasBangunan
-    FROM TaxData
-    WHERE tahun = ${tahun}
-  `;
-  const aggregate = aggregateRows[0];
+  const aggregate = await getDashboardAggregate(tahun);
   const tanahTanpaBangunan = Number(aggregate?.tanahTanpaBangunan ?? 0);
   const tanahDenganBangunan = Number(aggregate?.tanahDenganBangunan ?? 0);
   const totalLuasTanah = Number(aggregate?.totalLuasTanah ?? 0);

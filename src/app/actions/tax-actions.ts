@@ -10,6 +10,7 @@ import { createDatabaseBackup } from "@/lib/backup";
 import * as cheerio from "cheerio";
 import type { ExcelRow } from "@/lib/excel-processor";
 import { buildJombangBapendaUrl } from "@/lib/bapenda-sync";
+import { buildPaymentLedgerEntry, recordPaymentLedger } from "@/lib/payment-ledger";
 
 export async function previewTaxData(formData: FormData, tahun: number) {
   try {
@@ -64,7 +65,7 @@ export async function previewTaxData(formData: FormData, tahun: number) {
 
 export async function uploadTaxData(formData: FormData, tahun: number) {
   try {
-    await requireAdmin();
+    const { userId, name: actorName } = await requireAdmin();
     // Automatic safety backup before import
     await createDatabaseBackup();
     
@@ -75,7 +76,7 @@ export async function uploadTaxData(formData: FormData, tahun: number) {
     const buffer = Buffer.from(await file.arrayBuffer());
     const isCsv = file.name.toLowerCase().endsWith(".csv");
     const rows = await parseExcel(buffer, isCsv);
-    const result = await processTaxData(rows, tahun);
+    const result = await processTaxData(rows, tahun, { actorId: userId, actorName });
 
     await createAuditLog(
       "UPLOAD_TAX",
@@ -186,7 +187,7 @@ export async function createManualTaxData(data: {
   paymentStatus?: "LUNAS" | "BELUM_LUNAS" | "SUSPEND" | "TIDAK_TERBIT";
 }) {
   try {
-    await requireAdmin();
+    const { userId, name: actorName } = await requireAdmin();
     if (!data.nop || !data.namaWp || !data.alamatObjek || typeof data.ketetapan !== "number") {
       throw new Error("Data tidak lengkap (NOP, Nama WP, Alamat Objek, dan Nominal Pajak wajib diisi)");
     }
@@ -201,8 +202,9 @@ export async function createManualTaxData(data: {
       throw new Error(`Data dengan NOP ${cleanedNop} pada tahun ${data.tahun} sudah terdaftar.`);
     }
 
-    const result = await prisma.taxData.create({
-      data: {
+    const result = await prisma.$transaction(async (tx) => {
+      const created = await tx.taxData.create({
+        data: {
         nop: cleanedNop,
         namaWp: String(data.namaWp).trim().substring(0, 255),
         alamatObjek: String(data.alamatObjek).trim().substring(0, 500),
@@ -221,7 +223,16 @@ export async function createManualTaxData(data: {
         rt: data.rt ? String(data.rt).trim() : null,
         tahun: Number(data.tahun),
         paymentStatus: data.paymentStatus || "BELUM_LUNAS",
-      },
+        },
+      });
+      await recordPaymentLedger(tx, [
+        buildPaymentLedgerEntry(null, created, {
+          source: "CREATE_MANUAL",
+          actorId: userId,
+          actorName,
+        }),
+      ]);
+      return created;
     });
 
     await createAuditLog(
@@ -377,7 +388,7 @@ export async function updateTaxData(id: number, data: {
   paymentStatus: "LUNAS" | "BELUM_LUNAS" | "SUSPEND" | "TIDAK_TERBIT";
 }) {
   try {
-    await requireAdmin();
+    const { userId, name: actorName } = await requireAdmin();
     const existing = await prisma.taxData.findUnique({ where: { id } });
     if (!existing) throw new Error("Data tidak ditemukan");
 
@@ -393,19 +404,31 @@ export async function updateTaxData(id: number, data: {
       sisa = data.ketetapan;
     }
 
-    const result = await prisma.taxData.update({
-      where: { id },
-      data: {
-        namaWp: data.namaWp,
-        alamatObjek: data.alamatObjek,
-        luasTanah: Number(data.luasTanah) || 0,
-        luasBangunan: Number(data.luasBangunan) || 0,
-        ketetapan: Number(data.ketetapan) || 0,
-        paymentStatus: data.paymentStatus,
-        pembayaran,
-        sisaTagihan: sisa,
-        tanggalBayar: data.paymentStatus === "LUNAS" ? (existing.tanggalBayar || now) : null,
-      },
+    const tanggalBayar =
+      data.paymentStatus === "LUNAS" ? existing.tanggalBayar || now : null;
+    const result = await prisma.$transaction(async (tx) => {
+      const updated = await tx.taxData.update({
+        where: { id },
+        data: {
+          namaWp: data.namaWp,
+          alamatObjek: data.alamatObjek,
+          luasTanah: Number(data.luasTanah) || 0,
+          luasBangunan: Number(data.luasBangunan) || 0,
+          ketetapan: Number(data.ketetapan) || 0,
+          paymentStatus: data.paymentStatus,
+          pembayaran,
+          sisaTagihan: sisa,
+          tanggalBayar,
+        },
+      });
+      await recordPaymentLedger(tx, [
+        buildPaymentLedgerEntry(existing, updated, {
+          source: "EDIT_MANUAL",
+          actorId: userId,
+          actorName,
+        }),
+      ]);
+      return updated;
     });
 
     await createAuditLog(

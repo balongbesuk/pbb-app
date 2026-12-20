@@ -5,7 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ActivityIndicator, View, LogBox } from 'react-native';
+import { ActivityIndicator, AppState, View, LogBox } from 'react-native';
 import './global.css';
 
 LogBox.ignoreLogs([
@@ -29,6 +29,7 @@ import type { RootStackParamList } from './src/types/navigation';
 import { usePushNotifications } from './src/utils/usePushNotifications';
 
 import { navigationRef } from './src/utils/navigationRef';
+import { syncOfflineQueue } from './src/utils/offline-queue';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -42,6 +43,18 @@ export default function App() {
 
   useEffect(() => {
     loadInitialSession();
+    // Antrean offline petugas: coba kirim saat aplikasi dibuka dan setiap
+    // kembali ke depan (mis. setelah sinyal kembali). Tanpa dependensi
+    // NetInfo; kegagalan jaringan membuat antrean tetap tersimpan.
+    const trySync = async () => {
+      const serverUrl = await AsyncStorage.getItem('serverUrl').catch(() => null);
+      if (serverUrl) syncOfflineQueue(serverUrl).catch(() => {});
+    };
+    trySync();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') trySync();
+    });
+    return () => subscription.remove();
   }, []);
 
   const loadInitialSession = async () => {

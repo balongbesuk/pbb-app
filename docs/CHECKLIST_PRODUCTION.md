@@ -14,9 +14,18 @@ Checklist ini merangkum pengamanan dan hardening dasar sebelum aplikasi dipakai 
 ## 2. Database dan Backup
 
 - Pastikan `DATABASE_URL` menunjuk file SQLite produksi yang benar.
-- Simpan backup database terpisah dari folder aplikasi aktif.
+- **Backup Utuh** (Pengaturan > Backup & Restore, khusus ADMIN) berisi database,
+  `public/uploads`, arsip digital (`STORAGE_ROOT/arsip-pbb`), peta
+  (`public/maps` + `STORAGE_ROOT/maps`), manifest checksum SHA-256, dan
+  `env.template` **tanpa rahasia** — `.env` asli tidak pernah ikut backup,
+  secret wajib diisi ulang saat pindah server. Simpan ZIP di tempat aman dan
+  terpisah dari server: isinya data WP dan hash password pengguna.
+- Restore (web maupun CLI) memvalidasi checksum dan database, membuat backup
+  pengaman `backups/pre-restore-*.zip` dari keadaan sekarang, mengganti tiap
+  bagian secara utuh, dan rollback otomatis bila gagal di tengah jalan.
+  Backup format lama (database + uploads saja) tetap bisa direstore.
 - Uji restore backup di lingkungan maintenance, bukan di server live yang sedang dipakai user.
-- Untuk restore manual gunakan:
+- Untuk restore manual (aplikasi harus berhenti) gunakan:
 
 ```bash
 node scripts/restore-database-from-backup.mjs path-ke-backup.zip
