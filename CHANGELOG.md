@@ -4,7 +4,7 @@
 
 - Impor DHKP/penugasan tidak lagi memakai `xlsx` (SheetJS, 2 advisory HIGH tanpa fix); diganti ExcelJS yang sudah dipakai ekspor. CSV tetap didukung; format `.xls` lama ditolak dengan pesan jelas agar disimpan ulang sebagai `.xlsx`/`.csv`.
 - Impor ulang tidak menurunkan status yang sudah LUNAS (mis. dari sinkron Bapenda).
-- Dependensi produksi diperbarui (Next, DOMPurify, Axios, Undici, Web Push v4) dan override keamanan transitif termasuk `glob` 10.5.0.
+- Dependensi produksi diperbarui (Next, DOMPurify, Axios, Undici, Web Push v4) dan override keamanan transitif termasuk `glob` 14.0.6.
 
 ## v10.5.3 - 2026-12-20: Instalasi tanpa password bawaan, postinstall tidak memutasi DB
 
