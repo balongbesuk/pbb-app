@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, TextInput, ActivityIndicator, RefreshControl, FlatList, Switch, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -109,7 +109,8 @@ export default function TaxpayerListScreen({ route, navigation }: ScreenProps<'T
     </AppScreenHeader>
   ), [villageName, tempSearch, loading, unpaidOnly, health.server, myQueuedOps.length, search]);
 
-  const renderItem = ({ item: wp }: { item: any }) => {
+  const queuedKey = [...queuedTaxIds].join(',');
+  const renderItem = useCallback(({ item: wp }: { item: any }) => {
     const t = wp.paymentStatus === 'LUNAS' ? statusTone.LUNAS : statusTone.PIUTANG;
     return (
       <ScalableButton onPress={() => navigation.navigate('TaxpayerDetail', { serverUrl, taxpayer: wp, user, villageName, bapendaConfig, onUpdate: (u: any) => setTaxpayers((p) => p.map((x) => x.id === u.id ? u : x)) })} style={{ marginBottom: 12, paddingHorizontal: 24 }}>
@@ -145,11 +146,11 @@ export default function TaxpayerListScreen({ route, navigation }: ScreenProps<'T
         </View>
       </ScalableButton>
     );
-  };
+  }, [tahun, queuedKey, navigation, serverUrl, user, villageName, bapendaConfig]);
 
   return (
     <View style={{ flex: 1, backgroundColor: appTheme.colors.bg }}>
-      <FlatList data={taxpayers} keyExtractor={(i) => String(i.id)} renderItem={renderItem}
+      <FlatList data={taxpayers} extraData={queuedKey} keyExtractor={(i) => String(i.id)} renderItem={renderItem}
         ListHeaderComponent={renderHeader} ListHeaderComponentStyle={{ marginBottom: 18 }}
         ListEmptyComponent={loading ? <View style={{ paddingHorizontal: 24 }}><AppSkeletonCard lines={3} /><AppSkeletonCard lines={3} /></View> : (tempSearch.length > 0 ? <View style={{ paddingHorizontal: 24 }}><AppEmptyState icon="documents-outline" title="Tidak ditemukan" description="Coba kata kunci lain." /></View> : null)}
         ListFooterComponent={<View style={{ paddingHorizontal: 24, paddingBottom: 60 }}>
