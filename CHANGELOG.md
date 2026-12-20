@@ -1,5 +1,9 @@
 # Changelog
 
+## v10.6.3 - 2026-12-20: Bersihkan advisory keamanan perkakas pbb-mobile
+
+- Seluruh advisory OSV di lockfile `pbb-mobile` dibersihkan (40 temuan di 15 paket perkakas Expo/EAS -> 0): override `tar` 8.0.2, `ws` 7.5.14/8.23.0, `semver` 6.3.2/7.8.6, `diff` 8.0.3 (khusus eas-cli), `ts-deepmerge` 8.0.0, `glob` 14.0.6, `minimatch` 11.0.10, `node-forge` 1.4.4. Tanpa upgrade SDK Expo.
+- Ini perkakas build/dev saja, tidak mengubah kode aplikasi petugas maupun server; tidak perlu build APK ulang dan tidak perlu deploy. Terverifikasi typecheck, `eas --version`, dan export bundle Android (4,1 MB).
 ## v10.6.2 - 2026-12-20: Optimasi aplikasi petugas (pbb-mobile v10.6.1)
 
 - Gambar latar `village-bg.png` diperkecil 3168x1344/7,2 MB -> 1280x543/383 KB (tampilan sama di layar HP), mengurangi ukuran APK dan memori saat membuka dashboard/onboarding.
