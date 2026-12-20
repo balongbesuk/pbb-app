@@ -145,6 +145,8 @@
     "systeminformation": "^5.33.19",
     "undici": "$undici",
     "vite": "8.3.4",
-    "zod": "$zod"
+    "zod": "$zod",
+    "cross-spawn": "7.1.2",
+    "semver@7.8.5": "7.8.6"
   }
 }
