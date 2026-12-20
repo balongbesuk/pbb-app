@@ -27,6 +27,7 @@ import SelectOfficerScreen from './src/screens/SelectOfficerScreen';
 import UserAuthScreen from './src/screens/UserAuthScreen';
 import type { RootStackParamList } from './src/types/navigation';
 import { usePushNotifications } from './src/utils/usePushNotifications';
+import { useOtaUpdates } from './src/utils/useOtaUpdates';
 
 import { navigationRef } from './src/utils/navigationRef';
 import { syncOfflineQueue } from './src/utils/offline-queue';
@@ -40,6 +41,8 @@ export default function App() {
   
   // Inisialisasi global push notification listener
   usePushNotifications();
+  // Pembaruan OTA: cek versi JS baru, tawarkan restart bila ada.
+  useOtaUpdates();
 
   useEffect(() => {
     loadInitialSession();

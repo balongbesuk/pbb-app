@@ -1,4 +1,4 @@
-# PBB Mobile v10.5.0 — Panduan Build APK & Development
+# PBB Mobile v10.6.0 — Panduan Build APK & Development
 <img width="100%" alt="PBB Mobile Banner" src="https://github.com/user-attachments/assets/1cc7b3c6-030e-49c1-a388-33af515376bc" />
 
 
@@ -27,6 +27,40 @@ Keamanan sinkron di server (`POST /api/mobile/officer/taxpayers/status`):
 - Antrean hanya terkirim ke server dan akun petugas yang membuatnya; sesi login berakhir tidak membuang antrean.
 
 Batas: APK harus dibangun ulang (EAS/lokal) dan diuji di HP fisik sebelum fitur ini sampai ke petugas; server harus menjalankan migrasi/`db push` untuk tabel `MobileSyncOperation` terlebih dahulu atau bersamaan.
+
+---
+
+## 🔄 Pembaruan OTA (Tanpa Build APK Ulang)
+
+Perubahan JavaScript/tampilan/logika bisa dikirim lewat internet (EAS Update), petugas tidak perlu instal APK baru. Konfigurasi sudah terpasang: `expo-updates`, `updates.url` + `runtimeVersion` (policy `appVersion`) di `app.json`, dan channel di `eas.json` (`production` untuk APK petugas, `preview` untuk uji coba). Aplikasi mengecek pembaruan saat dibuka/kembali ke depan (`src/utils/useOtaUpdates.ts`), mengunduhnya, lalu menawarkan restart; antrean offline tetap tersimpan. Tanpa internet, aplikasi tetap jalan versi lama.
+
+### Syarat awal (sekali saja)
+
+APK yang terpasang di HP petugas harus sudah dibangun **dengan** konfigurasi ini dan channel `production`. APK lama sebelum OTA tidak bisa menerima update — build + instal APK v10.6.0 sekali (profil `production`), setelah itu perubahan JS cukup lewat OTA.
+
+### Cara kirim update
+
+```bash
+cd pbb-mobile
+eas login            # sekali saja per mesin
+npm run update:production -- --message "perbaiki label tombol lunas"
+# atau uji dulu ke channel preview: npm run update:preview -- --message "..."
+```
+
+Petugas membuka aplikasi (perlu internet), pembaruan terunduh otomatis, lalu muncul tawaran restart. Update hanya sampai ke APK dengan `runtimeVersion` yang sama — karena policy `appVersion`, artinya versi di `app.json` harus sama dengan APK terpasang.
+
+### Aturan versi
+
+- **Jangan naikkan `version` di `app.json` untuk perubahan JS/OTA** — APK terpasang tidak akan menerima update-nya.
+- Naikkan `version` + `android.versionCode` hanya saat memang build APK baru (native berubah), lalu update OTA berikutnya mengikuti versi baru itu.
+
+### Kapan wajib build APK ulang
+
+- Tambah/hapus/upgrade library native atau plugin Expo (mis. kamera, notifikasi, `expo-*` baru), atau upgrade Expo SDK/React Native.
+- Ubah konfigurasi native di `app.json`/`eas.json`: ikon, splash, package name, permission, `googleServicesFile`, channel.
+- Naikkan `version`/`versionCode` untuk rilis native baru.
+
+Di luar itu (layar, teks, logika, perbaikan bug JS, antrean offline) cukup OTA.
 
 ---
 

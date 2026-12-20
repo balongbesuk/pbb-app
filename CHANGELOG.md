@@ -1,5 +1,11 @@
 # Changelog
 
+## v10.6.1 - 2026-12-20: Pembaruan OTA aplikasi petugas (Expo Updates)
+
+- Aplikasi petugas (`pbb-mobile` v10.6.0, `versionCode` 106) kini mengecek pembaruan OTA saat dibuka/kembali ke depan, mengunduhnya, dan menawarkan restart (`src/utils/useOtaUpdates.ts`); antrean offline tetap tersimpan, tanpa internet aplikasi tetap jalan versi lama. Konfigurasi `expo-updates` + `runtimeVersion` policy `appVersion` + channel `production`/`preview` ditegaskan di `app.json`/`eas.json`, script `update:production`/`update:preview` ditambah.
+- Perubahan JS/tampilan/logika berikutnya cukup dikirim `eas update --channel production`, tanpa build APK ulang. Wajib build ulang hanya untuk perubahan native (library/plugin, konfigurasi `app.json`, upgrade SDK) atau naik versi native — panduan lengkap di `pbb-mobile/README.md` bagian "Pembaruan OTA". Jangan naikkan `version` di `app.json` untuk update JS.
+- Syarat awal: APK petugas harus dibangun + diinstal sekali dari v10.6.0 profil `production` agar OTA berikutnya sampai. Web/server tidak berubah, tidak perlu deploy ulang.
+
 ## v10.6.0 - 2026-12-20: Backup/restore utuh + ledger pembayaran, antrean offline petugas, optimasi lanjutan
 
 ### Backup, restore, dan catatan pembayaran
