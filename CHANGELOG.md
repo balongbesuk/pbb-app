@@ -1,5 +1,14 @@
 # Changelog
 
+## v10.6.2 - 2026-12-20: Optimasi aplikasi petugas (pbb-mobile v10.6.1)
+
+- Gambar latar `village-bg.png` diperkecil 3168x1344/7,2 MB -> 1280x543/383 KB (tampilan sama di layar HP), mengurangi ukuran APK dan memori saat membuka dashboard/onboarding.
+- Dependensi mati/tooling dibuang dari `pbb-mobile` (`@expo/ngrok`, `jimp-compact`, `resolve-workspace-root`, `tr46`, `xcode`, `react-dom`, `react-native-web`, `@expo/metro-runtime`); `tailwindcss` pindah ke devDependencies. Paket lock 1011 -> 958 entri, install/build lebih cepat.
+- Dependensi yang benar-benar diimpor kini tercatat langsung: `@expo/vector-icons` (sebelumnya numpang transitif) dan `expo-print` (sebelumnya tidak ada di lockfile sama sekali).
+- Generator DOCX mutasi dan `expo-print` dimuat saat tombol ekspor ditekan, bukan saat aplikasi dibuka.
+- Render daftar wajib pajak/riwayat/notifikasi distabilkan (`useCallback` + `extraData` antrean offline + `windowSize`/`maxToRenderPerBatch`), cek kesehatan server di-cache 30 detik antar-layar.
+- Catatan: perubahan dependensi native, jadi perlu build APK sekali (v10.6.1, versionCode 107); setelah itu update JS kembali lewat OTA. Target web Expo tidak lagi didukung (dependensi web dibuang), aplikasi petugas Android saja.
+
 ## v10.6.1 - 2026-12-20: Pembaruan OTA aplikasi petugas (Expo Updates)
 
 - Aplikasi petugas (`pbb-mobile` v10.6.0, `versionCode` 106) kini mengecek pembaruan OTA saat dibuka/kembali ke depan, mengunduhnya, dan menawarkan restart (`src/utils/useOtaUpdates.ts`); antrean offline tetap tersimpan, tanpa internet aplikasi tetap jalan versi lama. Konfigurasi `expo-updates` + `runtimeVersion` policy `appVersion` + channel `production`/`preview` ditegaskan di `app.json`/`eas.json`, script `update:production`/`update:preview` ditambah.

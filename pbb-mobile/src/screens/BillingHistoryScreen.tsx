@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, RefreshControl, FlatList, ActivityIndicator } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,7 +24,7 @@ export default function BillingHistoryScreen({ route, navigation }: ScreenProps<
 
   const renderHeader = () => (<AppScreenHeader title="Riwayat penagihan" subtitle={villageName} onBack={() => navigation.goBack()}><Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13, fontWeight: '500', marginTop: 6 }}>Histori transaksi dan aktivitas lapangan.</Text></AppScreenHeader>);
 
-  const renderItem = ({ item: log, index }: { item: any; index: number }) => {
+  const renderItem = useCallback(({ item: log, index }: { item: any; index: number }) => {
     const isUnpaid = log.details?.includes('BELUM_LUNAS') || log.details?.includes('TIDAK_TERBIT');
     const date = new Date(log.createdAt);
     return (
@@ -48,7 +48,7 @@ export default function BillingHistoryScreen({ route, navigation }: ScreenProps<
         </View>
       </View>
     );
-  };
+  }, [logs.length]);
 
   return (
     <View style={{ flex: 1, backgroundColor: appTheme.colors.bg }}>
@@ -58,7 +58,7 @@ export default function BillingHistoryScreen({ route, navigation }: ScreenProps<
           {logs.length > 0 && hasMore && <ScalableButton onPress={() => fetchLogs(page + 1)}><View style={{ backgroundColor: appTheme.colors.surface, borderRadius: 18, paddingVertical: 15, alignItems: 'center', ...appTheme.shadow.soft }}><Text style={{ color: appTheme.colors.primary, fontSize: 13, fontWeight: '700' }}>Muat lebih banyak</Text></View></ScalableButton>}
         </View>}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={appTheme.colors.primary} />}
-        showsVerticalScrollIndicator={false} initialNumToRender={8} removeClippedSubviews />
+        showsVerticalScrollIndicator={false} initialNumToRender={8} windowSize={7} maxToRenderPerBatch={10} removeClippedSubviews />
       <StatusBar style="light" />
     </View>
   );

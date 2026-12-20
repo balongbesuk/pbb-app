@@ -4,11 +4,9 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
-import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system';
 import { joinServerUrl, authenticatedFetch } from '../utils/server';
-import { generateMutationDocxMobile } from '../utils/mutation-docx-gen';
 import type { ScreenProps } from '../types/navigation';
 import { appTheme } from '../theme/app-theme';
 import { ScalableButton } from '../components/ScalableButton';
@@ -77,13 +75,13 @@ export default function MutationScreen({ route, navigation }: ScreenProps<'Mutat
         <div style="text-align:center;margin-bottom:20px"><p class="font-bold underline" style="font-size:18pt">SURAT KETERANGAN</p><p>Nomor : ${nomorSurat}</p></div>
         <p>Menerangkan bahwa pemohon <b>${pemohon}</b> (NIK: ${nikPemohon}) mengajukan mutasi PBB atas NOP ${oldData?.nop} menjadi data baru sebagaimana terlampir.</p>
         <div class="signature"><p>${villageMetadata.villageName}, ${dt}</p><p>Kepala Desa ${villageMetadata.villageName}</p><div class="sign-space"></div><p class="font-bold underline">${namaKades}</p></div></body></html>`;
-      const { uri } = await Print.printToFileAsync({ html }); await Sharing.shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf' });
+      const Print = await import('expo-print'); const { uri } = await Print.printToFileAsync({ html }); await Sharing.shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf' });
     } catch (e) { Alert.alert("Error", "Gagal cetak PDF."); } finally { setIsExporting(false); }
   };
 
   const handleExportWord = async () => {
     setIsExporting(true);
-    try { await generateMutationDocxMobile({ dasar, pemohon, nikPemohon, telpPemohon, nomorSurat, namaKades, oldData: oldData!, newDataList, luasSebenarnya, sisa, villageName: villageMetadata.villageName, districtName: villageMetadata.districtName, regencyName: villageMetadata.regencyName, villageAddress: villageMetadata.address, villageEmail: villageMetadata.email, villageZip: villageMetadata.zip, villageLogo: villageMetadata.logoUrl }); }
+    try { const { generateMutationDocxMobile } = await import('../utils/mutation-docx-gen'); await generateMutationDocxMobile({ dasar, pemohon, nikPemohon, telpPemohon, nomorSurat, namaKades, oldData: oldData!, newDataList, luasSebenarnya, sisa, villageName: villageMetadata.villageName, districtName: villageMetadata.districtName, regencyName: villageMetadata.regencyName, villageAddress: villageMetadata.address, villageEmail: villageMetadata.email, villageZip: villageMetadata.zip, villageLogo: villageMetadata.logoUrl }); }
     catch (e) { Alert.alert("Error", "Gagal membuat Word."); } finally { setIsExporting(false); }
   };
 

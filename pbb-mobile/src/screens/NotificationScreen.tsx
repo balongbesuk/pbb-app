@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ActivityIndicator, RefreshControl, FlatList } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -37,7 +37,7 @@ export default function NotificationScreen({ route, navigation }: ScreenProps<'N
 
   const renderHeader = () => (<AppScreenHeader title="Notifikasi" subtitle="Panel Petugas" onBack={() => navigation.goBack()}><Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13, fontWeight: '500', marginTop: 6 }}>Permintaan masuk dan update aktivitas.</Text></AppScreenHeader>);
 
-  const renderItem = ({ item: n }: { item: any }) => {
+  const renderItem = useCallback(({ item: n }: { item: any }) => {
     const ic = getIcon(n.type); const date = new Date(n.createdAt); const isReq = n.type === 'REQUEST' && n.link;
     return (
       <View style={{ marginHorizontal: 24, marginBottom: 12 }}>
@@ -71,14 +71,14 @@ export default function NotificationScreen({ route, navigation }: ScreenProps<'N
         </View>
       </View>
     );
-  };
+  }, [serverUrl]);
 
   return (
     <View style={{ flex: 1, backgroundColor: appTheme.colors.bg }}>
       <FlatList data={loading ? [] : notifications} keyExtractor={(i) => String(i.id)} renderItem={renderItem} ListHeaderComponent={renderHeader} ListHeaderComponentStyle={{ marginBottom: 18 }}
         ListEmptyComponent={loading ? <View style={{ paddingHorizontal: 24 }}><AppSkeletonCard compact /><AppSkeletonCard compact /></View> : <AppEmptyState icon="notifications-off-outline" title="Tidak ada notifikasi" description="Belum ada permintaan baru." />}
         contentContainerStyle={{ paddingBottom: 60 }} showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={appTheme.colors.primary} />} initialNumToRender={8} windowSize={7} removeClippedSubviews />
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={appTheme.colors.primary} />} initialNumToRender={8} windowSize={7} maxToRenderPerBatch={10} removeClippedSubviews />
       <AppModalCard visible={statusModal.visible} title={statusModal.title} message={statusModal.message} icon={statusModal.type === 'success' ? 'checkmark-circle' : 'alert-circle'} iconColor={statusModal.type === 'success' ? appTheme.colors.success : appTheme.colors.danger} iconBg={statusModal.type === 'success' ? appTheme.colors.successSoft : appTheme.colors.dangerSoft} onRequestClose={() => setStatusModal({ ...statusModal, visible: false })}>
         <ScalableButton onPress={() => setStatusModal({ ...statusModal, visible: false })} style={{ marginTop: 18 }}><LinearGradient colors={statusModal.type === 'success' ? [appTheme.colors.primary, appTheme.colors.primaryDark] : [appTheme.colors.danger, '#b91c1c']} style={{ borderRadius: 18, paddingVertical: 15, alignItems: 'center' }}><Text style={{ color: 'white', fontSize: 14, fontWeight: '700' }}>Tutup</Text></LinearGradient></ScalableButton>
       </AppModalCard>

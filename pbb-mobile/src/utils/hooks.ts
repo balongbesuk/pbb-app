@@ -8,6 +8,8 @@ export interface HealthStatus {
   loading: boolean;
 }
 
+let healthCache: { url: string; at: number; data: HealthStatus } | null = null;
+
 export function useServerHealth(serverUrl: string | undefined) {
   const [health, setHealth] = useState<HealthStatus>({
     server: true,
@@ -18,17 +20,18 @@ export function useServerHealth(serverUrl: string | undefined) {
 
   const checkHealth = useCallback(async () => {
     if (!serverUrl) return;
+    if (healthCache && healthCache.url === serverUrl && Date.now() - healthCache.at < 30000) {
+      setHealth(healthCache.data);
+      return;
+    }
     try {
       const response = await fetch(joinServerUrl(serverUrl, '/api/mobile/health'));
       if (response.ok) {
         const data = await response.json();
         if (data.success && data.status) {
-          setHealth({
-            server: true,
-            database: data.status.database,
-            bapenda: data.status.bapenda,
-            loading: false,
-          });
+          const next = { server: true, database: data.status.database, bapenda: data.status.bapenda, loading: false };
+          healthCache = { url: serverUrl, at: Date.now(), data: next };
+          setHealth(next);
           return;
         }
       }
