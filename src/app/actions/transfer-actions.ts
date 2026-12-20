@@ -345,7 +345,7 @@ export async function getPendingRequests() {
       },
       include: {
         taxData: true,
-        sender: true,
+        sender: { select: { id: true, name: true, avatarUrl: true } },
       },
       orderBy: { createdAt: "desc" },
     });

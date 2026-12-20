@@ -7,11 +7,24 @@ import { cn } from "@/lib/utils";
 import { ROLE_BADGE, type UserRoleKey } from "@/lib/role-config";
 import type { UserListItem } from "@/types/app";
 import Image from "next/image";
+import { requireAdmin } from "@/lib/server-auth";
 
 export default async function DaftarPenggunaPage() {
+  await requireAdmin();
+
   const users = await prisma.user.findMany({
     orderBy: { role: "asc" },
-    include: {
+    select: {
+      id: true,
+      name: true,
+      username: true,
+      email: true,
+      phoneNumber: true,
+      role: true,
+      dusun: true,
+      rt: true,
+      rw: true,
+      avatarUrl: true,
       _count: {
         select: { taxData: { where: { tahun: new Date().getFullYear() } } },
       },

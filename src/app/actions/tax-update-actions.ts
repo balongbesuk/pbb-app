@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { requireAuth } from "@/lib/server-auth";
+import { requireAuth, requireRole } from "@/lib/server-auth";
 import { createAuditLog } from "./log-actions";
 import { TaxRegionUpdateSchema, formatZodError } from "@/lib/validations/schemas";
 import { z } from "zod";
@@ -22,7 +22,7 @@ export async function updatePaymentStatus(
   try {
     statusSchema.parse({ id, paymentStatus });
     const numId = typeof id === "string" ? parseInt(id, 10) : id;
-    const { role, userId } = await requireAuth();
+    const { role, userId } = await requireRole("ADMIN", "PENARIK");
 
     const data = await prisma.taxData.findUnique({ where: { id: numId } });
     if (!data) throw new Error("Not found");
@@ -139,7 +139,7 @@ export async function bulkUpdatePaymentStatus(
     if (!ids || ids.length === 0) return { success: false, message: "Tidak ada data yang dipilih" };
     const validatedIds = z.array(z.number().int().positive()).min(1).parse(ids);
     const validatedStatus = z.enum(["LUNAS", "BELUM_LUNAS", "TIDAK_TERBIT", "SUSPEND"]).parse(paymentStatus);
-    const { role, userId } = await requireAuth();
+    const { role, userId } = await requireRole("ADMIN", "PENARIK");
 
     // Fetch the relevant data
     const taxDataRecords = await prisma.taxData.findMany({
@@ -356,7 +356,7 @@ export async function updateWpRegion(
 ) {
   try {
     TaxRegionUpdateSchema.parse({ taxId: id, dusun, rt, rw });
-    const { role, userId } = await requireAuth();
+    const { role, userId } = await requireRole("ADMIN", "PENARIK");
 
     const data = await prisma.taxData.findUnique({ where: { id } });
     if (!data) throw new Error("Not found");
@@ -410,7 +410,7 @@ export async function updateWpRegionBulk(
   rw: string | null
 ) {
   try {
-    const { role, userId } = await requireAuth();
+    const { role, userId } = await requireRole("ADMIN", "PENARIK");
 
     if (role === "PENARIK") {
       const count = await prisma.taxData.count({
@@ -478,7 +478,7 @@ export async function updateWpRegionByFilter(
   rw: string | null
 ) {
   try {
-    const { role, userId } = await requireAuth();
+    const { role, userId } = await requireRole("ADMIN", "PENARIK");
 
     const whereClause = buildTaxWhereInput(filters, {
       includePaymentStatus: false,
@@ -535,7 +535,7 @@ export async function syncBapendaByFilter(filters: {
   paymentStatus?: string;
 }) {
   try {
-    const { role, userId } = await requireAuth();
+    const { role, userId } = await requireRole("ADMIN", "PENARIK");
 
     const whereClause = buildTaxWhereInput(filters, {
       includeAddressSearch: false,

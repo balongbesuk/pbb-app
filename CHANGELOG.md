@@ -1,5 +1,11 @@
 # Changelog
 
+## v10.5.2 - 2026-12-20: PENGGUNA view-only ditegakkan, hash password tidak bocor
+
+- Mutasi pembayaran/status/region dan pemicu sinkron Bapenda per filter (`updatePaymentStatus`, bulk, `updateWpRegion*`, `syncBapendaByFilter`) kini wajib role ADMIN/PENARIK; PENGGUNA benar-benar hanya membaca. Sinkron Bapenda publik per NOP (`/api/check-bapenda`) tidak berubah: warga/petugas cek NOP, bila Bapenda menyatakan lunas data desa otomatis LUNAS.
+- Halaman Manajemen Pengguna wajib ADMIN di server dan query memakai `select` field aman — hash password, tanda tangan, dan flag wajib-ganti-password tidak lagi terkirim ke browser.
+- Permintaan alih tugas tertunda hanya mengirim nama/avatar pengirim, bukan objek user penuh.
+
 ## v10.5.1 - 2026-12-20: Tutup Bocor Publik PBB (cek warga tetap jalan)
 
 - Peta bidang WP (NOP lengkap + nama) tidak lagi disajikan dari `public/maps/wp.json`; disimpan di storage privat dan hanya disajikan ke petugas login (web ADMIN/PENARIK atau Android ber-token) lewat `/api/peta/wp`. Digitasi, laporan GIS, dan sinkron GIS membaca dari storage privat.
