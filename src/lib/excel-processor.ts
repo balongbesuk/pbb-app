@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import { prisma } from "./prisma";
 import type {
   PaymentStatus,
@@ -45,14 +45,60 @@ type TaxCreatePayload = TaxProcessingPayload & {
   createdAt: Date;
 };
 
-export async function parseExcel(buffer: Buffer, _isCsv: boolean = false): Promise<ExcelRow[]> {
-  // Use XLSX (SheetJS) as it supports both .xlsx AND old .xls formats
-  const workbook = XLSX.read(buffer, { type: "buffer", cellDates: true });
-  const firstSheetName = workbook.SheetNames[0];
-  const worksheet = workbook.Sheets[firstSheetName];
-  
-  // Convert to array of arrays (index 0 is row 1)
-  const rows = XLSX.utils.sheet_to_json<ExcelSheetRow>(worksheet, { header: 1 });
+
+function normalizeCell(value: ExcelJS.CellValue): CellValue {
+  if (value === null || value === undefined) return null;
+  if (value instanceof Date || typeof value === "number" || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "object") {
+    if ("result" in value) return normalizeCell(value.result as ExcelJS.CellValue);
+    if ("text" in value) return String(value.text ?? "");
+    if ("richText" in value && Array.isArray(value.richText)) return value.richText.map((part) => part.text).join("");
+    if ("hyperlink" in value) return String((value as { text?: string }).text ?? value.hyperlink ?? "");
+  }
+  return String(value);
+}
+
+function parseCsvRows(buffer: Buffer): ExcelSheetRow[] {
+  const text = buffer.toString("utf8").replace(/^\uFEFF/, "");
+  const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
+  const delimiter = (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0) ? ";" : ",";
+  const rows: ExcelSheetRow[] = [];
+  let row: string[] = [], field = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { field += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else field += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === delimiter) { row.push(field); field = ""; }
+    else if (ch === "\n") { row.push(field.replace(/\r$/, "")); rows.push(row); row = []; field = ""; }
+    else field += ch;
+  }
+  if (field !== "" || row.length) { row.push(field.replace(/\r$/, "")); rows.push(row); }
+  return rows;
+}
+
+async function readSheetRows(buffer: Buffer, isCsv: boolean): Promise<ExcelSheetRow[]> {
+  if (isCsv) return parseCsvRows(buffer);
+  // Format .xls lama (OLE2) tidak didukung ExcelJS; minta konversi agar tidak diam-diam salah baca.
+  if (buffer.length >= 4 && buffer[0] === 0xd0 && buffer[1] === 0xcf && buffer[2] === 0x11 && buffer[3] === 0xe0) {
+    throw new Error("Format .xls lama tidak didukung. Simpan ulang file sebagai .xlsx atau .csv lalu impor lagi.");
+  }
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer as unknown as ExcelJS.Buffer);
+  const worksheet = workbook.worksheets[0];
+  if (!worksheet) return [];
+  const rows: ExcelSheetRow[] = [];
+  worksheet.eachRow({ includeEmpty: true }, (row) => {
+    const values = Array.isArray(row.values) ? row.values.slice(1) : [];
+    rows.push(values.map((value) => normalizeCell(value as ExcelJS.CellValue)));
+  });
+  return rows;
+}
+
+export async function parseExcel(buffer: Buffer, isCsv: boolean = false): Promise<ExcelRow[]> {
+  const rows = await readSheetRows(buffer, isCsv);
 
   const data: ExcelRow[] = [];
 
@@ -84,7 +130,7 @@ export async function parseExcel(buffer: Buffer, _isCsv: boolean = false): Promi
       if (val instanceof Date) return val;
       if (typeof val === "number") {
         // Excel serial date to JS date fallback
-        return XLSX.SSF.parse_date_code(val) ? new Date((val - 25569) * 86400 * 1000) : null;
+        return val > 0 ? new Date((val - 25569) * 86400 * 1000) : null;
       }
       if (typeof val === "string" && val.trim() !== "") {
         const str = val.trim().toUpperCase();
@@ -156,7 +202,7 @@ export async function processTaxData(rows: ExcelRow[], tahun: number) {
     prisma.taxMapping.findMany(),
     prisma.villageRegion.findMany(),
     prisma.regionOtomation.findMany(),
-    prisma.taxData.findMany({ where: { tahun }, select: { id: true, nop: true, paymentStatus: true } }),
+    prisma.taxData.findMany({ where: { tahun }, select: { id: true, nop: true, paymentStatus: true, pembayaran: true, tanggalBayar: true } }),
   ]);
 
   const dusunList = dusunRef.map((d: { name: string }) => d.name);
@@ -177,7 +223,7 @@ export async function processTaxData(rows: ExcelRow[], tahun: number) {
   );
 
   // Map NOP -> Existing Record for quick lookup
-  const existingTaxMap = new Map(existingTaxes.map((tax: Pick<TaxData, "id" | "nop" | "paymentStatus">) => [tax.nop, tax]));
+  const existingTaxMap = new Map(existingTaxes.map((tax: Pick<TaxData, "id" | "nop" | "paymentStatus" | "pembayaran" | "tanggalBayar">) => [tax.nop, tax]));
 
   // Pre-initialize Fuse instance for fuzzy matching
   const fuse = new Fuse(dusunList, {
@@ -239,6 +285,14 @@ export async function processTaxData(rows: ExcelRow[], tahun: number) {
       paymentStatus = "LUNAS";
     } else if (row.sisaTagihan <= 0 && row.pembayaran > 0) {
       paymentStatus = "LUNAS";
+    }
+
+    // Impor ulang tidak boleh menurunkan status yang sudah LUNAS (mis. dari sinkron Bapenda).
+    if (existing?.paymentStatus === "LUNAS" && paymentStatus !== "LUNAS") {
+      paymentStatus = "LUNAS";
+      row.pembayaran = Math.max(row.pembayaran, existing.pembayaran, row.ketetapan);
+      row.sisaTagihan = 0;
+      if (!row.tanggalBayar) row.tanggalBayar = existing.tanggalBayar;
     }
 
     // Force set tanggalBayar if LUNAS but date is missing
@@ -321,12 +375,9 @@ export async function processTaxData(rows: ExcelRow[], tahun: number) {
 export async function processBackupAssignments(
   buffer: Buffer,
   tahun: number,
-  _isCsv: boolean = false
+  isCsv: boolean = false
 ) {
-  const workbook = XLSX.read(buffer, { type: "buffer" });
-  const firstSheetName = workbook.SheetNames[0];
-  const worksheet = workbook.Sheets[firstSheetName];
-  const rows = XLSX.utils.sheet_to_json<ExcelSheetRow>(worksheet, { header: 1 });
+  const rows = await readSheetRows(buffer, isCsv);
 
   const assignments: { identifier: string; nop: string; dusun: string; rt: string; rw: string }[] =
     [];

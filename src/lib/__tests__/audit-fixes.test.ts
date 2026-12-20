@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import AdmZip from "adm-zip";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import { getClientIp } from "@/lib/request-ip";
 import { restoreDatabaseFromZip } from "@/lib/restore";
 import { buildJombangBapendaUrl } from "@/lib/bapenda-sync";
@@ -75,45 +75,14 @@ describe("buildJombangBapendaUrl", () => {
 });
 
 describe("parseExcel", () => {
-  it("parses Indonesian date formats and sanitizes formula prefixes", async () => {
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.aoa_to_sheet([
-      [
-        "NOP",
-        "NAMA WP",
-        "ALAMAT",
-        "LT",
-        "LB",
-        "KETETAPAN",
-        "TAGIHAN DENDA",
-        "PEMBAYARAN",
-        "POKOK",
-        "DENDA",
-        "LEBIH BAYAR",
-        "TANGGAL BAYAR",
-        "SISA TAGIHAN",
-        "TEMPAT BAYAR",
-      ],
-      [
-        "35.17.040.019.006-0224.0",
-        "=SUM(1,2) BUDI",
-        "DSN BALONGBESUK RT 01 RW 02",
-        120,
-        60,
-        50000,
-        0,
-        50000,
-        50000,
-        0,
-        0,
-        "04-MEI-26",
-        0,
-        "BANK JATIM",
-      ],
-    ]);
-    XLSX.utils.book_append_sheet(wb, ws, "DHKP");
-    const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  const header = ["NOP","NAMA WP","ALAMAT","LT","LB","KETETAPAN","TAGIHAN DENDA","PEMBAYARAN","POKOK","DENDA","LEBIH BAYAR","TANGGAL BAYAR","SISA TAGIHAN","TEMPAT BAYAR"];
+  const row = ["35.17.040.019.006-0224.0","=SUM(1,2) BUDI","DSN BALONGBESUK RT 01 RW 02",120,60,50000,0,50000,50000,0,0,"04-MEI-26",0,"BANK JATIM"];
 
+  it("parses xlsx DHKP, Indonesian dates and sanitizes formula prefixes", async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("DHKP");
+    ws.addRow(header); ws.addRow(row);
+    const buffer = Buffer.from(await wb.xlsx.writeBuffer());
     const rows = await parseExcel(buffer);
     expect(rows).toHaveLength(1);
     expect(rows[0].nop).toBe("35.17.040.019.006-0224.0");
@@ -124,5 +93,17 @@ describe("parseExcel", () => {
     expect(rows[0].tanggalBayar?.getMonth()).toBe(4);
     expect(rows[0].tanggalBayar?.getDate()).toBe(4);
   });
-});
 
+  it("parses semicolon CSV DHKP", async () => {
+    const csv = [header.join(";"), row.join(";")].join("\n");
+    const rows = await parseExcel(Buffer.from(csv), true);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].ketetapan).toBe(50000);
+    expect(rows[0].tanggalBayar?.getMonth()).toBe(4);
+  });
+
+  it("rejects legacy .xls with a clear message", async () => {
+    const ole = Buffer.from([0xd0,0xcf,0x11,0xe0,0,0,0,0]);
+    await expect(parseExcel(ole)).rejects.toThrow(".xls lama tidak didukung");
+  });
+});
