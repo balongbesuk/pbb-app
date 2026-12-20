@@ -107,20 +107,20 @@
   },
   "overrides": {
     "tar": "7.5.13",
-    "effect": "3.21.0",
+    "effect": "3.22.1",
     "path-to-regexp": "8.4.0",
     "xmldom": "npm:@xmldom/xmldom@0.9.12",
     "uuid": "14.0.0",
     "minimist": "1.2.8",
     "lodash": "4.18.1",
     "@ts-morph/common": {
-      "minimatch": "11.0.5"
+      "minimatch": "11.0.8"
     },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.5"
+      "minimatch": "11.0.8"
     },
     "readdir-glob@3.0.0": {
-      "minimatch": "11.0.5"
+      "minimatch": "11.0.8"
     },
     "defu": "6.1.5",
     "@hono/node-server": "2.1.6",
@@ -144,9 +144,13 @@
     "source-map-js": "^1.2.2",
     "systeminformation": "^5.33.19",
     "undici": "$undici",
-    "vite": "8.3.4",
+    "vite": "8.3.7",
     "zod": "$zod",
     "cross-spawn": "7.1.2",
-    "semver@7.8.5": "7.8.6"
+    "semver@7.8.5": "7.8.6",
+    "ws": "8.23.0",
+    "semver@6.3.1": "6.3.2",
+    "unzipper": "0.12.5",
+    "css-what": "8.1.0"
   }
 }
