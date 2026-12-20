@@ -28,31 +28,23 @@ async function getCachedFilterOptions(tahun: number) {
     return cached;
   }
 
-  const filterOptions = await prisma.taxData.findMany({
-    where: { tahun },
-    select: { dusun: true, rw: true, rt: true, nop: true },
-    distinct: ["dusun", "rw", "rt", "nop"],
-  });
+  // Distinct per kolom + blok dari segmen NOP di SQL: hasil belasan baris,
+  // bukan seluruh WP tahun itu (distinct gabungan + nop = 1 baris per WP).
+  const [dusunRows, rwRows, rtRows, blokRows] = await Promise.all([
+    prisma.taxData.findMany({ where: { tahun }, select: { dusun: true }, distinct: ["dusun"] }),
+    prisma.taxData.findMany({ where: { tahun }, select: { rw: true }, distinct: ["rw"] }),
+    prisma.taxData.findMany({ where: { tahun }, select: { rt: true }, distinct: ["rt"] }),
+    prisma.$queryRaw<{ blok: string }[]>`
+      SELECT DISTINCT substr(replace(replace(nop, '.', ''), '-', ''), 11, 3) AS blok
+      FROM TaxData
+      WHERE tahun = ${tahun} AND length(replace(replace(nop, '.', ''), '-', '')) >= 13
+    `,
+  ]);
 
-  const uniqueDusuns = Array.from(
-    new Set(filterOptions.map((o) => o.dusun).filter(Boolean))
-  ) as string[];
-  const uniqueRws = Array.from(
-    new Set(filterOptions.map((o) => o.rw).filter(Boolean))
-  ).sort() as string[];
-  const uniqueRts = Array.from(
-    new Set(filterOptions.map((o) => o.rt).filter(Boolean))
-  ).sort() as string[];
-  const uniqueBloks = Array.from(
-    new Set(
-      filterOptions
-        .map((o) => {
-          const cleanNop = o.nop.replace(/\D/g, "");
-          return cleanNop.length >= 13 ? cleanNop.substring(10, 13) : null;
-        })
-        .filter(Boolean)
-    )
-  ).sort() as string[];
+  const uniqueDusuns = dusunRows.map((o) => o.dusun).filter(Boolean) as string[];
+  const uniqueRws = (rwRows.map((o) => o.rw).filter(Boolean) as string[]).sort();
+  const uniqueRts = (rtRows.map((o) => o.rt).filter(Boolean) as string[]).sort();
+  const uniqueBloks = blokRows.map((o) => o.blok).filter(Boolean).sort();
 
   const item: FilterOptionsCacheItem = {
     uniqueDusuns,
@@ -112,7 +104,7 @@ export default async function DataPajakPage({
     paymentStatus,
   });
 
-  const [data, total, penariks, filterOptions, dusunRefsRaw] = await Promise.all([
+  const [data, total, penariks, filterOptions, dusunRefsRaw, villageRegions] = await Promise.all([
     prisma.taxData.findMany({
       where: whereClause,
       include: {
@@ -143,6 +135,9 @@ export default async function DataPajakPage({
       select: { name: true },
       orderBy: { name: "asc" },
     }),
+    prisma.villageRegion.findMany({
+      select: { dusun: true, rw: true, rt: true },
+    }),
   ]);
 
   const availableFilters = {
@@ -154,9 +149,6 @@ export default async function DataPajakPage({
     dusunRefs: dusunRefsRaw.map((d) => d.name),
   };
 
-  const villageRegions = await prisma.villageRegion.findMany({
-    select: { dusun: true, rw: true, rt: true },
-  });
   const configDusuns = Array.from(new Set(villageRegions.map(v => v.dusun))).sort();
   const configRws = Array.from(new Set(villageRegions.map(v => v.rw))).sort();
   const configRts = Array.from(new Set(villageRegions.map(v => v.rt))).sort();

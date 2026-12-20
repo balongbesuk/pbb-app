@@ -3,13 +3,17 @@ import { prisma } from "./prisma";
 import type {
   PaymentStatus,
   RegionOtomation,
-  TaxData,
   TaxMapping,
   VillageRegion,
 } from "@prisma/client";
 import Fuse from "fuse.js";
 import { extractRTRW, detectDusun } from "./address-parser";
 import { sanitizeExcelText } from "./export-safety";
+import {
+  buildPaymentLedgerEntry,
+  recordPaymentLedger,
+  type PaymentLedgerEntry,
+} from "./payment-ledger";
 
 export interface ExcelRow {
   nop: string;
@@ -194,7 +198,11 @@ export async function parseExcel(buffer: Buffer, isCsv: boolean = false): Promis
   return data;
 }
 
-export async function processTaxData(rows: ExcelRow[], tahun: number) {
+export async function processTaxData(
+  rows: ExcelRow[],
+  tahun: number,
+  actor?: { actorId?: string | null; actorName?: string | null }
+) {
   // Load references for matching
   // Load references and existing data for the year
   const [dusunRef, mappings, regions, otomations, existingTaxes] = await Promise.all([
@@ -202,7 +210,7 @@ export async function processTaxData(rows: ExcelRow[], tahun: number) {
     prisma.taxMapping.findMany(),
     prisma.villageRegion.findMany(),
     prisma.regionOtomation.findMany(),
-    prisma.taxData.findMany({ where: { tahun }, select: { id: true, nop: true, paymentStatus: true, pembayaran: true, tanggalBayar: true } }),
+    prisma.taxData.findMany({ where: { tahun }, select: { id: true, nop: true, namaWp: true, paymentStatus: true, pembayaran: true, sisaTagihan: true, tanggalBayar: true, tempatBayar: true } }),
   ]);
 
   const dusunList = dusunRef.map((d: { name: string }) => d.name);
@@ -223,7 +231,7 @@ export async function processTaxData(rows: ExcelRow[], tahun: number) {
   );
 
   // Map NOP -> Existing Record for quick lookup
-  const existingTaxMap = new Map(existingTaxes.map((tax: Pick<TaxData, "id" | "nop" | "paymentStatus" | "pembayaran" | "tanggalBayar">) => [tax.nop, tax]));
+  const existingTaxMap = new Map(existingTaxes.map((tax) => [tax.nop, tax]));
 
   // Pre-initialize Fuse instance for fuzzy matching
   const fuse = new Fuse(dusunList, {
@@ -235,7 +243,7 @@ export async function processTaxData(rows: ExcelRow[], tahun: number) {
   // 20+ fields * 200 rows = ~4000 params, which is extremely safe and 5x faster.
   const BATCH_SIZE = 200;
   const toCreate: TaxCreatePayload[] = [];
-  const toUpdate: { id: number; data: TaxProcessingPayload }[] = [];
+  const toUpdate: { id: number; data: TaxProcessingPayload; ledger: PaymentLedgerEntry | null }[] = [];
   const now = new Date();
 
   for (const row of rows) {
@@ -313,8 +321,16 @@ export async function processTaxData(rows: ExcelRow[], tahun: number) {
     };
 
     if (existing) {
-      // If it exists, we'll update it later
-      toUpdate.push({ id: existing.id, data });
+      // If it exists, we'll update it later. Ledger hanya bila status/nominal berubah.
+      toUpdate.push({
+        id: existing.id,
+        data,
+        ledger: buildPaymentLedgerEntry(
+          { ...existing, tahun },
+          { ...data, id: existing.id },
+          { source: "IMPORT", actorId: actor?.actorId, actorName: actor?.actorName }
+        ),
+      });
     } else {
       // If new, prepare for batch insert
       toCreate.push({ ...data, createdAt: now });
@@ -326,14 +342,41 @@ export async function processTaxData(rows: ExcelRow[], tahun: number) {
     for (let i = 0; i < toCreate.length; i += BATCH_SIZE) {
       const batch = toCreate.slice(i, i + BATCH_SIZE);
       try {
-        await prisma.taxData.createMany({ data: batch });
+        await prisma.$transaction(async (tx) => {
+          await tx.taxData.createMany({ data: batch });
+          // createMany tidak mengembalikan id; ambil untuk relasi ledger.
+          const created = await tx.taxData.findMany({
+            where: { tahun, nop: { in: batch.map((item) => item.nop) } },
+            select: { id: true, nop: true },
+          });
+          const idByNop = new Map(created.map((row) => [row.nop, row.id]));
+          await recordPaymentLedger(
+            tx,
+            batch.map((item) =>
+              buildPaymentLedgerEntry(null, { ...item, id: idByNop.get(item.nop) ?? null }, {
+                source: "IMPORT",
+                actorId: actor?.actorId,
+                actorName: actor?.actorName,
+              })
+            )
+          );
+        });
       } catch {
         // Fallback for unique constraint or other issues
+        const fallbackLedger: Array<PaymentLedgerEntry | null> = [];
         for (const item of batch) {
           try {
-            await prisma.taxData.create({ data: item });
+            const created = await prisma.taxData.create({ data: item });
+            fallbackLedger.push(
+              buildPaymentLedgerEntry(null, created, {
+                source: "IMPORT",
+                actorId: actor?.actorId,
+                actorName: actor?.actorName,
+              })
+            );
           } catch {}
         }
+        await recordPaymentLedger(prisma, fallbackLedger);
       }
     }
   }
@@ -343,28 +386,37 @@ export async function processTaxData(rows: ExcelRow[], tahun: number) {
     const UPDATE_BATCH_SIZE = 200;
     for (let i = 0; i < toUpdate.length; i += UPDATE_BATCH_SIZE) {
       const batch = toUpdate.slice(i, i + UPDATE_BATCH_SIZE);
+      const ledgerData = batch
+        .map((item) => item.ledger)
+        .filter((entry): entry is PaymentLedgerEntry => entry !== null);
       try {
-        await prisma.$transaction(
-          batch.map((item) =>
+        await prisma.$transaction([
+          ...batch.map((item) =>
             prisma.taxData.update({
               where: { id: item.id },
               data: item.data,
             })
-          )
-        );
+          ),
+          ...(ledgerData.length > 0
+            ? [prisma.paymentLedger.createMany({ data: ledgerData })]
+            : []),
+        ]);
       } catch (err) {
         console.error("Batch update failed, falling back to individual updates:", err);
         // Fallback to individual updates if batch fails
+        const fallbackLedger: Array<PaymentLedgerEntry | null> = [];
         for (const item of batch) {
           try {
             await prisma.taxData.update({
               where: { id: item.id },
               data: item.data,
             });
+            fallbackLedger.push(item.ledger);
           } catch (itemErr) {
             console.warn(`Failed to update NOP ${item.data.nop}:`, itemErr);
           }
         }
+        await recordPaymentLedger(prisma, fallbackLedger);
       }
     }
   }

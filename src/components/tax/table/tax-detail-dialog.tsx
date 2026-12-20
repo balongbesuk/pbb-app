@@ -19,6 +19,7 @@ import { getVillageConfig as fetchConfig } from "@/app/actions/settings-actions"
 import { checkArchiveByNop } from "@/app/actions/archive-actions";
 import { deleteTaxData, updateTaxData } from "@/app/actions/tax-actions";
 import { UnpaidBillDialog } from "@/components/tax/unpaid-bill-dialog";
+import { PaymentHistory } from "@/components/tax/payment-history";
 const ReceiptDialog = dynamic(() => import("@/components/tax/receipt-dialog").then(m => m.ReceiptDialog), { ssr: false });
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -551,6 +552,12 @@ export function TaxDetailDialog({
               )}
             </div>
           </div>
+
+          {canManage && (
+            <div className="px-5 pb-5">
+              <PaymentHistory taxId={item.id} />
+            </div>
+          )}
 
           {canManage && !isEditing && (
             <div className="sticky bottom-0 bg-white/95 px-5 py-5 border-t border-zinc-100 dark:border-zinc-800 dark:bg-zinc-950/98 transition-all">

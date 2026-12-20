@@ -20,7 +20,6 @@ import {
   RefreshCcw 
 } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
-import { motion, AnimatePresence } from "framer-motion";
 import type { AppUser, PenarikInfo } from "@/types/app";
 
 interface TaxBulkActionsProps {
@@ -61,12 +60,7 @@ export function TaxBulkActions({
   if (selectedCount === 0 || currentUser?.role === "PENGGUNA") return null;
 
   return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0, y: 20, scale: 0.95 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 20, scale: 0.95 }}
-        className="bg-primary/5 border-primary/20 flex flex-col gap-4 rounded-2xl border p-4 shadow-xl shadow-primary/5 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between"
+    <div className="bg-primary/5 border-primary/20 flex flex-col gap-4 rounded-2xl border p-4 shadow-xl shadow-primary/5 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between"
       >
         <div className="flex items-center gap-4">
           <div className="bg-primary/10 flex h-10 w-10 items-center justify-center rounded-xl">
@@ -223,7 +217,6 @@ export function TaxBulkActions({
             </div>
           </div>
         )}
-      </motion.div>
-    </AnimatePresence>
+    </div>
   );
 }

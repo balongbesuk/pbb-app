@@ -11,17 +11,20 @@ import {
 } from "@/app/actions/tax-assign-actions";
 import { sendTransferRequest } from "@/app/actions/transfer-actions";
 import { toast } from "sonner";
-import { BulkRegionDialog } from "./table/bulk-region-dialog";
 
 import { cn } from "@/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import dynamic from "next/dynamic";
+
+// Dialog hanya dibuka lewat klik: jangan masuk bundle awal tabel
+const TaxDetailDialog = dynamic(() => import("./table/tax-detail-dialog").then(m => m.TaxDetailDialog), { ssr: false });
+const BulkRegionDialog = dynamic(() => import("./table/bulk-region-dialog").then(m => m.BulkRegionDialog), { ssr: false });
 
 // Sub-components
 import { TaxTableRow } from "./table/tax-table-row";
 import { TaxTableFilters } from "./table/tax-table-filters";
 import { TaxTablePagination } from "./table/tax-table-pagination";
-import { TaxDetailDialog } from "./table/tax-detail-dialog";
 import { TAX_TABLE_WIDTHS } from "@/constants/table-layout";
 // This comment is added to force a refresh on the dashboard page.
 import { TaxBulkActions } from "./table/tax-bulk-actions";

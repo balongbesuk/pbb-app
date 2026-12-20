@@ -16,6 +16,20 @@ Dokumen ini berisi panduan teknis untuk melakukan build aplikasi **PBB Mobile** 
 
 ---
 
+## 📴 Antrean Offline Petugas
+
+Perubahan status pembayaran (Tandai Lunas, batalkan, sengketa, tidak terbit) selalu disimpan dulu ke antrean di HP (`@offline_payment_queue_v1`, AsyncStorage), lalu dicoba sinkron saat itu juga. Saat offline perubahan tetap tersimpan dan tampil sebagai banner/badge "Menunggu sinkron"; sinkron berjalan otomatis saat aplikasi dibuka/kembali ke depan, daftar WP difokuskan/di-refresh, atau tombol sinkron ditekan. Tidak ada dependensi baru (tanpa NetInfo/background task): bila aplikasi tertutup total, antrean terkirim pada pembukaan berikutnya.
+
+Keamanan sinkron di server (`POST /api/mobile/officer/taxpayers/status`):
+
+- Setiap operasi membawa `clientOpId` unik — kirim ulang setelah respons hilang tidak menerapkan perubahan atau notifikasi dua kali.
+- Operasi membawa basis keadaan data (`baseStatus`/`baseUpdatedAt`). Bila data server sudah berubah sejak petugas melihatnya (petugas lain, admin web, sinkron Bapenda) dan status tujuan belum tercapai, server menolak `409 SYNC_CONFLICT`; antrean tidak menimpa data baru dan petugas memutuskan **Kirim paksa** atau **Buang antrean** dari banner di detail WP.
+- Antrean hanya terkirim ke server dan akun petugas yang membuatnya; sesi login berakhir tidak membuang antrean.
+
+Batas: APK harus dibangun ulang (EAS/lokal) dan diuji di HP fisik sebelum fitur ini sampai ke petugas; server harus menjalankan migrasi/`db push` untuk tabel `MobileSyncOperation` terlebih dahulu atau bersamaan.
+
+---
+
 ## 🛠️ Prasyarat
 
 Sebelum memulai proses build, pastikan lingkungan pengembangan Anda telah siap:

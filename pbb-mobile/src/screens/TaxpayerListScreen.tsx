@@ -9,6 +9,7 @@ import { AppScreenHeader } from '../components/AppScreenHeader';
 import { AppEmptyState } from '../components/AppEmptyState';
 import { AppSkeletonCard } from '../components/AppSkeletonCard';
 import { useServerHealth } from '../utils/hooks';
+import { subscribeOfflineQueue, syncOfflineQueue, type QueuedPaymentOp } from '../utils/offline-queue';
 import { appTheme, statusTone } from '../theme/app-theme';
 
 export default function TaxpayerListScreen({ route, navigation }: ScreenProps<'TaxpayerList'>) {
@@ -22,6 +23,15 @@ export default function TaxpayerListScreen({ route, navigation }: ScreenProps<'T
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [queuedOps, setQueuedOps] = useState<QueuedPaymentOp[]>([]);
+  const myQueuedOps = queuedOps.filter((op) => op.serverUrl.replace(/\/+$/, '') === serverUrl.replace(/\/+$/, ''));
+  const queuedTaxIds = new Set(myQueuedOps.map((op) => op.taxId));
+
+  useEffect(() => subscribeOfflineQueue(setQueuedOps), []);
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('focus', () => { syncOfflineQueue(serverUrl).catch(() => {}); });
+    return unsubscribe;
+  }, [navigation, serverUrl]);
 
   const { health } = useServerHealth(serverUrl);
 
@@ -58,7 +68,7 @@ export default function TaxpayerListScreen({ route, navigation }: ScreenProps<'T
     finally { setLoading(false); setRefreshing(false); setLoadingMore(false); }
   };
 
-  const onRefresh = () => { setRefreshing(true); setPage(1); fetchTaxpayers(1, search, unpaidOnly); };
+  const onRefresh = async () => { setRefreshing(true); await syncOfflineQueue(serverUrl).catch(() => {}); setPage(1); fetchTaxpayers(1, search, unpaidOnly); };
   const loadMore = () => { if (hasMore && !loadingMore) { const n = page + 1; setPage(n); fetchTaxpayers(n, search, unpaidOnly); } };
 
   const renderHeader = React.useMemo(() => (
@@ -71,6 +81,16 @@ export default function TaxpayerListScreen({ route, navigation }: ScreenProps<'T
           Status Server: {health.server ? 'Terhubung (Online)' : 'Terputus (Offline)'}
         </Text>
       </View>
+      {myQueuedOps.length > 0 && (
+        <ScalableButton onPress={async () => { await syncOfflineQueue(serverUrl).catch(() => {}); fetchTaxpayers(1, search, unpaidOnly); }}>
+          <View style={{ marginTop: 14, backgroundColor: 'rgba(245, 158, 11, 0.18)', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, flexDirection: 'row', alignItems: 'center' }}>
+            <Ionicons name="cloud-offline-outline" size={18} color="#fbbf24" />
+            <Text style={{ color: 'white', fontSize: 12, fontWeight: '700', marginLeft: 10, flex: 1 }}>
+              {myQueuedOps.length} perubahan offline menunggu sinkron — ketuk untuk kirim
+            </Text>
+          </View>
+        </ScalableButton>
+      )}
       <View style={{ marginTop: 16, backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 20, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 }}>
         <Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.6)" />
         <TextInput style={{ flex: 1, paddingVertical: 15, paddingLeft: 12, color: 'white', fontSize: 15, fontWeight: '600' }} placeholder="Cari nama atau NOP" placeholderTextColor="rgba(255,255,255,0.4)" value={tempSearch} onChangeText={setTempSearch} />
@@ -87,7 +107,7 @@ export default function TaxpayerListScreen({ route, navigation }: ScreenProps<'T
         />
       </View>
     </AppScreenHeader>
-  ), [villageName, tempSearch, loading, unpaidOnly, health.server]);
+  ), [villageName, tempSearch, loading, unpaidOnly, health.server, myQueuedOps.length, search]);
 
   const renderItem = ({ item: wp }: { item: any }) => {
     const t = wp.paymentStatus === 'LUNAS' ? statusTone.LUNAS : statusTone.PIUTANG;
@@ -99,8 +119,13 @@ export default function TaxpayerListScreen({ route, navigation }: ScreenProps<'T
               <Text style={{ color: appTheme.colors.text, fontSize: 16, fontWeight: '700' }} numberOfLines={1}>{wp.namaWp}</Text>
               <Text style={{ color: appTheme.colors.textSoft, fontSize: 12, fontWeight: '500', marginTop: 3 }}>{wp.nop}</Text>
             </View>
-            <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: t.bg }}>
-              <Text style={{ color: t.text, fontSize: 10, fontWeight: '700' }}>{wp.paymentStatus === 'LUNAS' ? 'Lunas' : 'Belum Lunas'}</Text>
+            <View style={{ alignItems: 'flex-end' }}>
+              <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: t.bg }}>
+                <Text style={{ color: t.text, fontSize: 10, fontWeight: '700' }}>{wp.paymentStatus === 'LUNAS' ? 'Lunas' : 'Belum Lunas'}</Text>
+              </View>
+              {queuedTaxIds.has(wp.id) && (
+                <Text style={{ color: appTheme.colors.warning, fontSize: 10, fontWeight: '700', marginTop: 4 }}>Menunggu sinkron</Text>
+              )}
             </View>
           </View>
           <View style={{ marginTop: 14, flexDirection: 'row' }}>

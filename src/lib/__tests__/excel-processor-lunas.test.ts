@@ -1,6 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 
-const { update } = vi.hoisted(() => ({ update: vi.fn(async (_arg: unknown) => ({})) }));
+const { update, ledgerCreateMany } = vi.hoisted(() => ({
+  update: vi.fn(async (_arg: unknown) => ({})),
+  ledgerCreateMany: vi.fn(async (_arg: unknown) => ({ count: 0 })),
+}));
 vi.mock("../prisma", () => ({
   prisma: {
     dusunReference: { findMany: async () => [] },
@@ -8,12 +11,14 @@ vi.mock("../prisma", () => ({
     villageRegion: { findMany: async () => [] },
     regionOtomation: { findMany: async () => [] },
     taxData: {
-      findMany: async () => [{ id: 7, nop: "351704001900602240", paymentStatus: "LUNAS", pembayaran: 50000, tanggalBayar: new Date(2026, 4, 4) }],
+      findMany: async () => [{ id: 7, nop: "351704001900602240", namaWp: "BUDI", paymentStatus: "LUNAS", pembayaran: 50000, sisaTagihan: 0, tanggalBayar: new Date(2026, 4, 4), tempatBayar: "BANK" }],
       createMany: vi.fn(async (_arg: unknown) => ({})),
       create: vi.fn(async (_arg: unknown) => ({})),
       update,
     },
-    $transaction: async (ops: Promise<unknown>[]) => Promise.all(ops),
+    paymentLedger: { createMany: ledgerCreateMany },
+    $transaction: async (ops: Promise<unknown>[] | ((tx: never) => Promise<unknown>)) =>
+      typeof ops === "function" ? ops(undefined as never) : Promise.all(ops),
   },
 }));
 
@@ -31,5 +36,7 @@ describe("processTaxData LUNAS guard", () => {
     const arg = update.mock.calls[0][0] as unknown as { data: { paymentStatus: string; sisaTagihan: number } };
     expect(arg.data.paymentStatus).toBe("LUNAS");
     expect(arg.data.sisaTagihan).toBe(0);
+    // Status & nominal tidak berubah -> tidak ada baris ledger baru.
+    expect(ledgerCreateMany).not.toHaveBeenCalled();
   });
 });

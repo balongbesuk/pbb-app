@@ -9,6 +9,7 @@ import { TaxRegionUpdateSchema, formatZodError } from "@/lib/validations/schemas
 import { z } from "zod";
 import { buildTaxWhereInput } from "@/lib/tax-query";
 import { notifyUser, notifyNopSubscribers } from "@/lib/push-notification";
+import { buildPaymentLedgerEntry, recordPaymentLedger } from "@/lib/payment-ledger";
 
 const statusSchema = z.object({
   id: z.union([z.string(), z.number()]),
@@ -22,7 +23,7 @@ export async function updatePaymentStatus(
   try {
     statusSchema.parse({ id, paymentStatus });
     const numId = typeof id === "string" ? parseInt(id, 10) : id;
-    const { role, userId } = await requireRole("ADMIN", "PENARIK");
+    const { role, userId, name: actorName } = await requireRole("ADMIN", "PENARIK");
 
     const data = await prisma.taxData.findUnique({ where: { id: numId } });
     if (!data) throw new Error("Not found");
@@ -44,14 +45,19 @@ export async function updatePaymentStatus(
       sisa = data.ketetapan;
     }
 
-    await prisma.taxData.update({
-      where: { id: numId },
-      data: {
-        paymentStatus,
-        pembayaran,
-        sisaTagihan: sisa,
-        tanggalBayar: paymentStatus === "LUNAS" ? now : null,
-      },
+    const tanggalBayar = paymentStatus === "LUNAS" ? now : null;
+    await prisma.$transaction(async (tx) => {
+      await tx.taxData.update({
+        where: { id: numId },
+        data: { paymentStatus, pembayaran, sisaTagihan: sisa, tanggalBayar },
+      });
+      await recordPaymentLedger(tx, [
+        buildPaymentLedgerEntry(
+          data,
+          { ...data, paymentStatus, pembayaran, sisaTagihan: sisa, tanggalBayar },
+          { source: "MANUAL", actorId: userId, actorName }
+        ),
+      ]);
     });
 
     await createAuditLog(
@@ -139,7 +145,7 @@ export async function bulkUpdatePaymentStatus(
     if (!ids || ids.length === 0) return { success: false, message: "Tidak ada data yang dipilih" };
     const validatedIds = z.array(z.number().int().positive()).min(1).parse(ids);
     const validatedStatus = z.enum(["LUNAS", "BELUM_LUNAS", "TIDAK_TERBIT", "SUSPEND"]).parse(paymentStatus);
-    const { role, userId } = await requireRole("ADMIN", "PENARIK");
+    const { role, userId, name: actorName } = await requireRole("ADMIN", "PENARIK");
 
     // Fetch the relevant data
     const taxDataRecords = await prisma.taxData.findMany({
@@ -157,28 +163,46 @@ export async function bulkUpdatePaymentStatus(
     const isLunas = validatedStatus === "LUNAS";
     const nowStr = now.toISOString();
 
+    // Catatan pembayaran per WP, ditulis dalam transaksi yang sama.
+    const ledgerEntries = taxDataRecords.map((record) =>
+      buildPaymentLedgerEntry(
+        record,
+        {
+          ...record,
+          paymentStatus: validatedStatus,
+          pembayaran: isLunas ? record.ketetapan : 0,
+          sisaTagihan: isLunas ? 0 : record.ketetapan,
+          tanggalBayar: isLunas ? now : null,
+        },
+        { source: "BULK", actorId: userId, actorName }
+      )
+    );
+
     let updatedCount = 0;
     const CHUNK_SIZE = 500;
-    for (let i = 0; i < validatedIds.length; i += CHUNK_SIZE) {
-      const chunk = validatedIds.slice(i, i + CHUNK_SIZE);
-      const placeholders = chunk.map(() => "?").join(",");
-      updatedCount += await prisma.$executeRawUnsafe(
-        `UPDATE TaxData
-         SET 
-           paymentStatus = ?,
-           pembayaran = CASE WHEN ? = 'LUNAS' THEN ketetapan ELSE 0 END,
-           sisaTagihan = CASE WHEN ? = 'LUNAS' THEN 0 ELSE ketetapan END,
-           tanggalBayar = ?,
-           updatedAt = ?
-         WHERE id IN (${placeholders})`,
-        validatedStatus,
-        validatedStatus,
-        validatedStatus,
-        isLunas ? nowStr : null,
-        nowStr,
-        ...chunk
-      );
-    }
+    await prisma.$transaction(async (tx) => {
+      for (let i = 0; i < validatedIds.length; i += CHUNK_SIZE) {
+        const chunk = validatedIds.slice(i, i + CHUNK_SIZE);
+        const placeholders = chunk.map(() => "?").join(",");
+        updatedCount += await tx.$executeRawUnsafe(
+          `UPDATE TaxData
+           SET
+             paymentStatus = ?,
+             pembayaran = CASE WHEN ? = 'LUNAS' THEN ketetapan ELSE 0 END,
+             sisaTagihan = CASE WHEN ? = 'LUNAS' THEN 0 ELSE ketetapan END,
+             tanggalBayar = ?,
+             updatedAt = ?
+           WHERE id IN (${placeholders})`,
+          validatedStatus,
+          validatedStatus,
+          validatedStatus,
+          isLunas ? nowStr : null,
+          nowStr,
+          ...chunk
+        );
+      }
+      await recordPaymentLedger(tx, ledgerEntries);
+    });
 
     const wpNames = taxDataRecords.map(d => d.namaWp).join(", ");
     const limitedNames = wpNames.length > 60 ? wpNames.substring(0, 57) + "..." : wpNames;
@@ -552,5 +576,57 @@ export async function syncBapendaByFilter(filters: {
     return { success: true, data: allData, count: allData.length };
   } catch {
     return { success: false, message: "Gagal mengambil data filter" };
+  }
+}
+
+/**
+ * Riwayat catatan pembayaran satu WP untuk ADMIN dan petugas (PENARIK).
+ * PENARIK hanya boleh melihat WP miliknya. Entri lama yang baris TaxData-nya
+ * sudah terhapus tetap ditemukan lewat snapshot NOP + tahun.
+ */
+export async function getPaymentHistory(taxId: number) {
+  try {
+    const { role, userId } = await requireRole("ADMIN", "PENARIK");
+    const tax = await prisma.taxData.findUnique({
+      where: { id: taxId },
+      select: { id: true, nop: true, tahun: true, penarikId: true },
+    });
+    if (!tax) return { success: false, message: "Data tidak ditemukan", data: [] };
+    if (role === "PENARIK" && tax.penarikId !== userId) {
+      return {
+        success: false,
+        message: "Anda tidak diperbolehkan melihat riwayat WP milik penarik lain.",
+        data: [],
+      };
+    }
+
+    const data = await prisma.paymentLedger.findMany({
+      where: {
+        OR: [
+          { taxDataId: tax.id },
+          { taxDataId: null, nop: tax.nop, tahun: tax.tahun },
+        ],
+      },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      select: {
+        id: true,
+        fromStatus: true,
+        toStatus: true,
+        amountBefore: true,
+        amountAfter: true,
+        sisaBefore: true,
+        sisaAfter: true,
+        tanggalBayar: true,
+        tempatBayar: true,
+        source: true,
+        actorName: true,
+        note: true,
+        createdAt: true,
+      },
+    });
+    return { success: true, data };
+  } catch (error) {
+    return { success: false, message: formatZodError(error), data: [] };
   }
 }
