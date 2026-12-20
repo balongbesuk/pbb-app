@@ -1,5 +1,11 @@
 # Changelog
 
+## v10.6.5 - 2026-12-21: Perbaiki Turnstile cek status tidak tampil
+
+- Penyebab: sitekey dibaca client dari `NEXT_PUBLIC_TURNSTILE_SITE_KEY` yang dibekukan saat build. Artefak hasil build di luar server (copy `.next`/standalone) bisa tidak membawanya, sementara `TURNSTILE_SECRET_KEY` di server tetap menuntut token — widget tidak tampil dan pencarian warga selalu ditolak "Verifikasi Turnstile diperlukan".
+- Sitekey kini dibaca server saat runtime (`TURNSTILE_SITE_KEY`, cadangan `NEXT_PUBLIC_TURNSTILE_SITE_KEY`) dan diteruskan ke provider; widget selalu tampil (`appearance: always`, sebelumnya interaction-only/gaib), gagal muat/timeout 20 detik menampilkan tombol coba lagi.
+- Pencarian tanpa token kini memberi pesan jelas di halaman (bukan penolakan server), dan pencarian otomatis dari tautan `?q=` menunggu token dulu. Warga tetap bisa cek NOP setelah verifikasi tampil.
+
 ## v10.6.4 - 2026-12-21: Paket jadi standalone + workflow rilis
 
 - `better-sqlite3` disamakan ke `^12.11.1` (tuntutan `@prisma/adapter-better-sqlite3` `^12.6.0`): satu salinan ter-hoist, salinan bersarang hilang, binding native ikut ter-trace ke paket standalone. Sebelumnya app di v13 membuat adapter memasang salinan bersarang yang binding-nya bisa hilang dan `/api/health` 500 di folder bersih.

@@ -27,10 +27,14 @@ export default async function IndexPage({
   const namaDesa = rawNamaDesa ? toTitleCase(rawNamaDesa) : "";
   const tahunPajak = config?.tahunPajak || new Date().getFullYear();
   const kecamatan = config?.kecamatan ? toTitleCase(config.kecamatan) : "";
+  // Dibaca runtime di server (bukan dibekukan saat build) agar artefak copy
+  // .next/standalone tetap membawa sitekey yang sama dengan secret di server.
+  const turnstileSiteKey =
+    process.env.TURNSTILE_SITE_KEY || process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || null;
   const kabupaten = config?.kabupaten ? toTitleCase(config.kabupaten) : "";
 
   return (
-    <PublicThemeWrapper className="relative flex flex-col items-center pt-32 pb-12 px-6 sm:px-10 font-sans">
+    <PublicThemeWrapper turnstileSiteKey={turnstileSiteKey} className="relative flex flex-col items-center pt-32 pb-12 px-6 sm:px-10 font-sans">
       <PublicNav 
         namaDesa={namaDesa}
         kecamatan={kecamatan}
