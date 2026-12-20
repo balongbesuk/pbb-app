@@ -19,7 +19,7 @@ export async function createUser(raw: UserInput) {
     await requireAdmin();
     const data = UserSchema.parse(raw);
     const DEFAULT_PASS = process.env.DEFAULT_USER_PASSWORD;
-    if (!DEFAULT_PASS) throw new Error("Pengaturan password default (DEFAULT_USER_PASSWORD) belum dikonfigurasi di server.");
+    if (!DEFAULT_PASS || DEFAULT_PASS.length < 12 || DEFAULT_PASS.startsWith("ganti-")) throw new Error("DEFAULT_USER_PASSWORD wajib password kuat minimal 12 karakter (bukan placeholder).");
     const passwordToHash = data.password || DEFAULT_PASS;
     const hashedPassword = await bcrypt.hash(passwordToHash, 10);
 
@@ -113,7 +113,7 @@ export async function resetPassword(id: string) {
     if (!user) throw new Error("Pengguna tidak ditemukan");
 
     const DEFAULT_PASS = process.env.DEFAULT_USER_PASSWORD;
-    if (!DEFAULT_PASS) throw new Error("Pengaturan password default (DEFAULT_USER_PASSWORD) belum dikonfigurasi di server.");
+    if (!DEFAULT_PASS || DEFAULT_PASS.length < 12 || DEFAULT_PASS.startsWith("ganti-")) throw new Error("DEFAULT_USER_PASSWORD wajib password kuat minimal 12 karakter (bukan placeholder).");
     const hashedPassword = await bcrypt.hash(DEFAULT_PASS, 12);
     await prisma.user.update({
       where: { id },

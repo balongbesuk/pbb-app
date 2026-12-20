@@ -15,13 +15,17 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-console.log(`Database URL: ${databaseUrl}`);
+if (!process.env.ADMIN_PASSWORD && fs.existsSync(envPath)) {
+  const m = fs.readFileSync(envPath, 'utf-8').match(/^ADMIN_PASSWORD=["']?([^"\n\r']+)["']?/m);
+  if (m) process.env.ADMIN_PASSWORD = m[1];
+}
 
 const adapter = new PrismaBetterSqlite3({ url: databaseUrl });
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
-  const newPassword = 'admin123';
+  const newPassword = process.env.ADMIN_PASSWORD;
+  if (!newPassword || newPassword.length < 12 || newPassword.startsWith('ganti-')) { console.error('❌ Set ADMIN_PASSWORD (min. 12 karakter) di environment/.env dulu.'); process.exit(1); }
   const hash = await bcrypt.hash(newPassword, 10);
   
   // Cari user admin
@@ -32,7 +36,7 @@ async function main() {
       mustChangePassword: true
     }
   });
-  console.log(`✅ Password admin di database berhasil direset menjadi: ${newPassword}`);
+  console.log('✅ Password admin direset ke ADMIN_PASSWORD dari .env; wajib ganti saat login.');
 }
 
 main()

@@ -1,5 +1,13 @@
 # Changelog
 
+## v10.5.3 - 2026-12-20: Instalasi tanpa password bawaan, postinstall tidak memutasi DB
+
+- `postinstall` hanya `prisma generate`; setup database+seed kini manual via `npm run setup` setelah `.env` diisi, sehingga `npm install` tidak lagi mengubah database.
+- Seed mewajibkan `ADMIN_PASSWORD` kuat minimal 12 karakter (placeholder ditolak) dan tidak menimpa password admin yang sudah ada; mutasi data RT/RW dari seed dihapus. `DEFAULT_USER_PASSWORD` juga wajib minimal 12 karakter.
+- Script reset admin tidak lagi memakai password bawaan; memakai `ADMIN_PASSWORD` dari `.env`/environment.
+- Wajib ganti password ditegakkan di server: `requireAuth` (web) dan `requireMobileAuth` (Android) menolak semua aksi sebelum password diganti; aksi ganti password sendiri tetap bisa.
+- README/SECURITY/panduan instalasi diperbarui: tidak ada password bawaan.
+
 ## v10.5.2 - 2026-12-20: PENGGUNA view-only ditegakkan, hash password tidak bocor
 
 - Mutasi pembayaran/status/region dan pemicu sinkron Bapenda per filter (`updatePaymentStatus`, bulk, `updateWpRegion*`, `syncBapendaByFilter`) kini wajib role ADMIN/PENARIK; PENGGUNA benar-benar hanya membaca. Sinkron Bapenda publik per NOP (`/api/check-bapenda`) tidak berubah: warga/petugas cek NOP, bila Bapenda menyatakan lunas data desa otomatis LUNAS.

@@ -163,17 +163,21 @@ PBB Manager v10.0 menerapkan pengamanan berlapis untuk melindungi privasi data w
 git clone https://github.com/balongbesuk/pbb-app.git
 cd pbb-app
 
-# 2. Install & setup otomatis (database + seed + env)
+# 2. Install dependensi (tidak menyentuh database)
 npm install
 
-# 3. Jalankan development server
+# 3. Salin .env.example menjadi .env, isi ADMIN_PASSWORD (min. 12 karakter)
+#    dan NEXTAUTH_SECRET, lalu setup database + admin awal secara manual
+npm run setup
+
+# 4. Jalankan development server
 npm run dev
 
-# 4. Jalankan unit testing
+# 5. Jalankan unit testing
 npm run test
 ```
 
-Buka `http://localhost:3000` — Login default: `admin` / `admin123`
+Buka `http://localhost:3000` — Login `admin` memakai `ADMIN_PASSWORD` dari `.env` Anda, lalu wajib ganti password. Tidak ada password bawaan.
 
 ### Mobile App (Opsional)
 

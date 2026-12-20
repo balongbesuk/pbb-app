@@ -61,7 +61,7 @@ PBB Manager menerapkan model pertahanan berlapis (*defense-in-depth*) untuk meli
 | Aspek | Rekomendasi |
 |---|---|
 | **NEXTAUTH_SECRET** | Wajib diganti dari default. Gunakan: `openssl rand -base64 32` |
-| **Password Admin** | Ganti password default `admin123` segera setelah instalasi |
+| **Password Admin** | Tidak ada password bawaan: `ADMIN_PASSWORD` wajib diisi kuat (min. 12) di `.env` sebelum `npm run setup`; wajib ganti saat login pertama, ditegakkan server |
 | **Environment** | Set `NODE_ENV=production` di server produksi |
 | **HTTPS** | Wajib menggunakan reverse proxy (Nginx/Caddy) dengan SSL di produksi |
 | **Backup** | Aktifkan backup terjadwal via fitur bawaan. Database SQLite mudah di-backup sebagai satu file |
@@ -134,7 +134,7 @@ Jika Anda menemukan kerentanan keamanan pada PBB Manager, **jangan membuka Issue
 Checklist keamanan sebelum deploy ke produksi:
 
 - [ ] Ganti `NEXTAUTH_SECRET` dengan string acak 32+ karakter
-- [ ] Ganti password admin default (`admin123`)
+- [ ] Isi `ADMIN_PASSWORD` kuat (min. 12) di `.env` sebelum setup; tidak ada password bawaan
 - [ ] Set `NODE_ENV=production`
 - [ ] Pasang reverse proxy (Nginx/Caddy) dengan HTTPS/SSL
 - [ ] Konfigurasi Cloudflare Turnstile dengan kunci produksi

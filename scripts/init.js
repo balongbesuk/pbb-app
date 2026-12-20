@@ -2,30 +2,25 @@ const fs = require('fs');
 const { execSync } = require('child_process');
 const path = require('path');
 
+// Setup MANUAL (npm run setup) — tidak dijalankan otomatis saat npm install,
+// agar instalasi tidak memutasi database tanpa disadari.
 function main() {
-  console.log('🚀 Menjalankan Inisialisasi Aplikasi Otomatis...');
-
   const rootDir = path.join(__dirname, '..');
   const envPath = path.join(rootDir, '.env');
-  const envExamplePath = path.join(rootDir, '.env.example');
-
-  // 1. Cek .env
   if (!fs.existsSync(envPath)) {
-    console.log('📝 .env tidak ditemukan, menduplikasi dari .env.example...');
-    fs.copyFileSync(envExamplePath, envPath);
+    console.error('❌ File .env belum ada. Salin .env.example menjadi .env, isi ADMIN_PASSWORD (min. 12 karakter) dan NEXTAUTH_SECRET, lalu jalankan lagi: npm run setup');
+    process.exit(1);
   }
-
-  // 2. Jalankan Perintah Prisma
-  try {
-    console.log('🛠️  Menyiapkan database (Prisma)...');
-    execSync('npx prisma generate', { stdio: 'inherit' });
-    execSync('npx prisma db push', { stdio: 'inherit' });
-    execSync('npx prisma db seed', { stdio: 'inherit' });
-    console.log('\n✅ Semua beres! Database sudah siap digunakan.');
-  } catch (error) {
-    console.error('\n❌ Terjadi kesalahan saat menyiapkan database.');
-    console.error('Anda mungkin perlu menjalankannya secara manual nantinya.');
+  const env = fs.readFileSync(envPath, 'utf-8');
+  const m = env.match(/^ADMIN_PASSWORD=["']?([^"\n\r']+)["']?/m);
+  if (!m || m[1].length < 12 || m[1].startsWith('ganti-')) {
+    console.error('❌ ADMIN_PASSWORD di .env wajib password kuat minimal 12 karakter (bukan placeholder).');
+    process.exit(1);
   }
+  console.log('🛠️  Menyiapkan database (Prisma)...');
+  execSync('npx prisma generate', { stdio: 'inherit' });
+  execSync('npx prisma db push', { stdio: 'inherit' });
+  execSync('npx prisma db seed', { stdio: 'inherit' });
+  console.log('\n✅ Database siap. Login admin memakai ADMIN_PASSWORD dari .env, lalu wajib ganti password.');
 }
-
 main();

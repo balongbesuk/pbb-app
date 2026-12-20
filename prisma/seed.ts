@@ -10,51 +10,28 @@ const prisma = new PrismaClient({ adapter });
 
 async function main() {
   const adminPass = process.env.ADMIN_PASSWORD;
-  if (!adminPass) {
-    throw new Error("❌ ERROR: ADMIN_PASSWORD environment variable is not defined! Seed process halted.");
+  if (!adminPass || adminPass.length < 12 || adminPass.startsWith("ganti-")) {
+    throw new Error("❌ ERROR: ADMIN_PASSWORD wajib diisi password kuat minimal 12 karakter (bukan placeholder). Seed dihentikan.");
   }
-  const hashedPassword = await bcrypt.hash(adminPass, 10);
-  
-  const admin = await prisma.user.upsert({
-    where: { username: "admin" },
-    update: {
-      password: hashedPassword,
-      name: "Super Admin",
-      role: "ADMIN",
-      mustChangePassword: true,
-    },
-    create: {
-      username: "admin",
-      password: hashedPassword,
-      name: "Super Admin",
-      role: "ADMIN",
-      mustChangePassword: true,
-    },
-  });
 
-  console.log({ admin });
+  const existing = await prisma.user.findUnique({ where: { username: "admin" } });
+  if (existing) {
+    // Jangan timpa password admin yang sudah ada (instalasi live aman saat seed diulang).
+    console.log("Admin sudah ada, password tidak diubah.");
+  } else {
+    const hashedPassword = await bcrypt.hash(adminPass, 10);
+    await prisma.user.create({
+      data: {
+        username: "admin",
+        password: hashedPassword,
+        name: "Super Admin",
+        role: "ADMIN",
+        mustChangePassword: true,
+      },
+    });
+    console.log("Admin awal dibuat; wajib ganti password saat login pertama.");
+  }
 
-  // 1. Perbaiki TaxData RT/RW yang kosong/null
-  await prisma.taxData.updateMany({
-    where: { OR: [{ rt: null }, { rt: "" }] },
-    data: { rt: "00" }
-  });
-  await prisma.taxData.updateMany({
-    where: { OR: [{ rw: null }, { rw: "" }] },
-    data: { rw: "00" }
-  });
-
-  // 2. Perbaiki TaxMapping RT/RW yang kosong
-  await prisma.taxMapping.updateMany({
-    where: { rt: "" },
-    data: { rt: "00" }
-  });
-  await prisma.taxMapping.updateMany({
-    where: { rw: "" },
-    data: { rw: "00" }
-  });
-
-  console.log("Pembersihan data wilayah otomatis selesai.");
 }
 
 main()

@@ -32,11 +32,15 @@ export async function requireMobileAuth(req: Request): Promise<MobileAuthSession
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, role: true, name: true },
+    select: { id: true, role: true, name: true, mustChangePassword: true },
   });
 
   if (!user || !MOBILE_ALLOWED_ROLES.includes(user.role)) {
     throw new Error("Unauthorized");
+  }
+
+  if (user.mustChangePassword) {
+    throw new Error("Forbidden: Wajib ganti password terlebih dahulu di web.");
   }
 
   return {

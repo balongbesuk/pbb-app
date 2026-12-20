@@ -38,6 +38,12 @@ export async function requireAuth(): Promise<AuthSession> {
     throw new Error("Unauthorized: ID pengguna tidak valid.");
   }
 
+  // Penegakan server: sebelum ganti password, semua aksi terlarang.
+  // (Aksi ganti password sendiri memakai sesi langsung, tidak lewat helper ini.)
+  if (session.user.mustChangePassword) {
+    throw new Error("Forbidden: Wajib ganti password terlebih dahulu.");
+  }
+
   return { userId, name: session.user.name ?? "", role };
 }
 

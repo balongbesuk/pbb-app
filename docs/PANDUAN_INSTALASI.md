@@ -49,29 +49,24 @@ Sangat direkomendasikan untuk membuka dan mengedit file proyek.
 
 ---
 
-## Langkah 3: Instalasi & Setup Otomatis
+## Langkah 3: Instalasi & Setup Manual
 
-Sekarang bagian terbaiknya! Anda tidak perlu lagi melakukan konfigurasi manual yang rumit. Cukup jalankan satu perintah:
-
-1. Di Command Prompt/Terminal, jalankan:
+1. Install dependensi (tidak menyentuh database):
    ```bash
    npm install
    ```
-2. **Tunggu sampai selesai.** Selama proses ini, aplikasi akan otomatis:
-   - Mendownload bahan-bahan yang dibutuhkan (*dependencies*).
-   - Membuat file konfigurasi `.env` secara otomatis (jika belum ada).
-   - Menyiapkan database dan membuat akun **Admin** default.
-
-3. **PENTING: Konfigurasi Password (Wajib)**
-   Buka file `.env` menggunakan VS Code atau Notepad, lalu cari dan sesuaikan baris berikut:
+2. Salin `.env.example` menjadi `.env`, lalu isi minimal:
    ```env
-   # Password untuk akun 'admin' saat pertama kali instal (seed)
-   ADMIN_PASSWORD="isi_password_kuat_anda"
-
-   # Password default untuk user baru (PENARIK) dan saat Reset Password
-   DEFAULT_USER_PASSWORD="password_petugas_anda"
+   ADMIN_PASSWORD="password-kuat-minimal-12-karakter"
+   DEFAULT_USER_PASSWORD="password-kuat-minimal-12-karakter"
+   NEXTAUTH_SECRET="string-acak-minimal-32-karakter"
    ```
-   **Catatan:** Jika Anda lupa mengisi ini, aplikasi akan memberikan pesan error saat dijalankan karena faktor keamanan.
+   Tidak ada password bawaan; placeholder `ganti-...` ditolak.
+3. Siapkan database + akun admin awal secara manual:
+   ```bash
+   npm run setup
+   ```
+   Seed hanya membuat admin bila belum ada; admin yang sudah ada tidak diubah passwordnya.
 
 ---
 
