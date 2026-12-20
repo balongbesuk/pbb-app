@@ -1,6 +1,6 @@
 {
   "name": "pbb-app",
-  "version": "10.6.3",
+  "version": "10.6.4",
   "private": false,
   "license": "MIT",
   "scripts": {
@@ -39,7 +39,7 @@
     "adm-zip": "^0.6.1",
     "axios": "^1.22.0",
     "bcryptjs": "^3.0.3",
-    "better-sqlite3": "^13.2.0",
+    "better-sqlite3": "^12.11.1",
     "busboy": "^1.6.0",
     "cheerio": "^1.2.0",
     "class-variance-authority": "^0.7.1",

@@ -1,5 +1,12 @@
 # Changelog
 
+## v10.6.4 - 2026-12-21: Paket jadi standalone + workflow rilis
+
+- `better-sqlite3` disamakan ke `^12.11.1` (tuntutan `@prisma/adapter-better-sqlite3` `^12.6.0`): satu salinan ter-hoist, salinan bersarang hilang, binding native ikut ter-trace ke paket standalone. Sebelumnya app di v13 membuat adapter memasang salinan bersarang yang binding-nya bisa hilang dan `/api/health` 500 di folder bersih.
+- `next.config.ts`: `output: "standalone"` + `outputFileTracingIncludes` binding better-sqlite3, agar hasil build mandiri bisa diinstall/update tanpa `npm ci`/build di server tujuan (cukup Node.js).
+- Workflow `.github/workflows/release.yml`: tag `v*` (atau manual) -> build di GitHub -> rakit `pbb-standalone-v<versi>.tar.gz` -> **smoke test wajib** ekstrak bersih, `node server.js`, curl portal `/` dan `/api/health` harus 200 -> baru dilampirkan ke Release.
+- Update berikutnya: ekstrak paket baru di folder sebelah, data/pengaturan tetap, arahkan proses ke `server.js` baru; rollback tinggal arahkan balik. Deploy live belum berubah.
+
 ## v10.6.3 - 2026-12-20: Bersihkan advisory keamanan perkakas pbb-mobile
 
 - Seluruh advisory OSV di lockfile `pbb-mobile` dibersihkan (40 temuan di 15 paket perkakas Expo/EAS -> 0): override `tar` 8.0.2, `ws` 7.5.14/8.23.0, `semver` 6.3.2/7.8.6, `diff` 8.0.3 (khusus eas-cli), `ts-deepmerge` 8.0.0, `glob` 14.0.6, `minimatch` 11.0.10, `node-forge` 1.4.4. Tanpa upgrade SDK Expo.
