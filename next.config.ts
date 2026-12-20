@@ -1,6 +1,14 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Paket jadi: hasil build mandiri (.next/standalone) untuk install/update
+  // tanpa npm ci/build di server tujuan. Lihat .github/workflows/release.yml.
+  output: "standalone",
+  // Binding native better-sqlite3 wajib ikut ter-trace ke paket standalone;
+  // tanpa ini /api/health 500 di folder bersih (terbukti di uji 2026-12-20).
+  outputFileTracingIncludes: {
+    "/**": ["./node_modules/better-sqlite3/build/**/*"],
+  },
   poweredByHeader: false,
   compress: true,
   // Allow local images to use query strings for cache busting
