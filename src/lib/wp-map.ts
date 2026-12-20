@@ -18,9 +18,9 @@ function getWpJsonLegacyPublicPath(): string {
 
 export function readWpJson(): { type: string; features: any[] } {
   for (const p of [getWpJsonPrivatePath(), getWpJsonLegacyPublicPath()]) {
-    if (fs.existsSync(p)) {
+    if (fs.existsSync(/*turbopackIgnore: true*/ p)) {
       try {
-        return JSON.parse(fs.readFileSync(p, "utf-8"));
+        return JSON.parse(fs.readFileSync(/*turbopackIgnore: true*/ p, "utf-8"));
       } catch {
         return { type: "FeatureCollection", features: [] };
       }

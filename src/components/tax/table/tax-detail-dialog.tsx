@@ -1,5 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
+
 import { useState, useEffect, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -17,7 +19,7 @@ import { getVillageConfig as fetchConfig } from "@/app/actions/settings-actions"
 import { checkArchiveByNop } from "@/app/actions/archive-actions";
 import { deleteTaxData, updateTaxData } from "@/app/actions/tax-actions";
 import { UnpaidBillDialog } from "@/components/tax/unpaid-bill-dialog";
-import { ReceiptDialog } from "@/components/tax/receipt-dialog";
+const ReceiptDialog = dynamic(() => import("@/components/tax/receipt-dialog").then(m => m.ReceiptDialog), { ssr: false });
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { useQueryClient } from "@tanstack/react-query";

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import dynamic from "next/dynamic";
 import { searchPublicTaxData, getSecureArsipUrl, getUnmaskedTaxData } from "@/app/actions/public-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,11 +17,12 @@ import { usePublicThemeContext } from "@/components/public/public-theme-provider
 import { usePublicTurnstile } from "@/components/public/public-turnstile-provider";
 import { formatCurrency, formatDate, formatDateNoTime, formatJatuhTempo, cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { UnpaidBillDialog } from "@/components/tax/unpaid-bill-dialog";
-import { SpptMutationDialog } from "./sppt-mutation-dialog";
-import { SpptNewDialog } from "./sppt-new-dialog";
-import { SpopFormDialog } from "./spop-form-dialog";
-import { ReceiptDialog } from "@/components/tax/receipt-dialog";
+// Dialog berat dimuat saat dibutuhkan saja, bukan di bundle awal halaman publik
+const UnpaidBillDialog = dynamic(() => import("@/components/tax/unpaid-bill-dialog").then(m => m.UnpaidBillDialog), { ssr: false });
+const SpptMutationDialog = dynamic(() => import("./sppt-mutation-dialog").then(m => m.SpptMutationDialog), { ssr: false });
+const SpptNewDialog = dynamic(() => import("./sppt-new-dialog").then(m => m.SpptNewDialog), { ssr: false });
+const SpopFormDialog = dynamic(() => import("./spop-form-dialog").then(m => m.SpopFormDialog), { ssr: false });
+const ReceiptDialog = dynamic(() => import("@/components/tax/receipt-dialog").then(m => m.ReceiptDialog), { ssr: false });
 
 interface PublicSearchResultItem {
   id: number;

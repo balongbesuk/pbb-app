@@ -1,9 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  compress: true,
   // Allow local images to use query strings for cache busting
   // Configured specifically for the /uploads directory where Logos are stored
   images: {
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 86400,
     localPatterns: [
       {
         pathname: "/uploads/**",
@@ -16,6 +20,7 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
+    optimizePackageImports: ["lucide-react", "recharts", "date-fns", "framer-motion"],
     serverActions: {
       bodySizeLimit: "25mb",
     },
@@ -29,6 +34,10 @@ const nextConfig: NextConfig = {
   ],
   async headers() {
     return [
+      {
+        source: "/(favicon.ico|push-icon.png|robots.txt)",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400" }],
+      },
       {
         source: "/:path*",
         headers: [

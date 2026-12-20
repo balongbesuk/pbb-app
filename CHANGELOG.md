@@ -1,5 +1,13 @@
 # Changelog
 
+## v10.5.5 - 2026-12-20: Optimasi performa Next.js
+
+- Halaman publik lebih ringan: dialog SPOP/LSPOP, mutasi SPPT, SPPT baru, tagihan, dan kwitansi (termasuk `html-to-image`) dimuat terpisah saat dibuka, bukan di bundle awal cek warga. Notifikasi sosial (`framer-motion`) juga dimuat terpisah.
+- Dialog kwitansi di detail data pajak petugas dimuat terpisah saat dibuka.
+- `optimizePackageImports` untuk lucide-react/recharts/date-fns/framer-motion, gambar AVIF/WebP dengan cache 1 hari, header `X-Powered-By` dimatikan, aset publik statis di-cache 1 hari.
+- Akses file peta WP ditandai `turbopackIgnore` agar build tidak men-trace seluruh proyek ke output server (deploy lebih kecil/cepat).
+- Perilaku tidak berubah: cek warga NOP, sinkron Bapenda, SPOP/LSPOP, dan API Android petugas sama.
+
 ## v10.5.4 - 2026-12-20: Update dependensi produksi, library Excel diganti
 
 - Impor DHKP/penugasan tidak lagi memakai `xlsx` (SheetJS, 2 advisory HIGH tanpa fix); diganti ExcelJS yang sudah dipakai ekspor. CSV tetap didukung; format `.xls` lama ditolak dengan pesan jelas agar disimpan ulang sebagai `.xlsx`/`.csv`.
