@@ -5,7 +5,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "npx prisma generate && next dev",
-    "build": "npx prisma generate && next build",
+    "build": "node scripts/build.mjs",
     "start": "next start",
     "postinstall": "npx prisma generate",
     "setup": "node scripts/init.js",
