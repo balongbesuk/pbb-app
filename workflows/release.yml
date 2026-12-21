@@ -1,0 +1,93 @@
+name: Release paket standalone
+
+# Paket jadi PBB: build di GitHub, server tujuan tinggal ekstrak + node server.js
+# (tanpa npm ci/build di VPS kecil). Smoke test wajib lolos sebelum tar.gz
+# dilampirkan ke Release — curl portal saja tidak cukup, /api/health yang
+# membongkar binding native/database yang gagal (uji 2026-12-20).
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build standalone
+        run: npm run build
+
+      - name: Rakit paket
+        run: |
+          set -euo pipefail
+          rm -rf paket
+          mkdir -p paket/.next
+          cp -a .next/standalone/. paket/
+          cp -a .next/static paket/.next/static
+          cp -a public paket/public
+          cp .env.example paket/.env.example
+          VERSION="$(node -p "require('./package.json').version")"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          tar -czf "pbb-standalone-v${VERSION}.tar.gz" paket
+          ls -lh "pbb-standalone-v${VERSION}.tar.gz"
+
+      - name: Smoke test ekstrak bersih
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/smoke && mkdir -p /tmp/smoke
+          tar -xzf "pbb-standalone-v${VERSION}.tar.gz" -C /tmp/smoke
+          cd /tmp/smoke/paket
+          # Database uji kosong di dalam paket; skema dibuat dari prisma/ yang ikut ter-trace.
+          # prisma.config.ts di paket butuh modul prisma/config yang tidak ikut standalone,
+          # jadi disisihkan dulu dan skema ditunjuk eksplisit.
+          mv prisma.config.ts prisma.config.ts.bak 2>/dev/null || true
+          DATABASE_URL="file:/tmp/smoke/smoke.db" npx --yes prisma@7.10.1 db push --skip-generate --schema prisma/schema.prisma
+          DATABASE_URL="file:/tmp/smoke/smoke.db" \
+          NEXTAUTH_URL="http://127.0.0.1:4017" \
+          NEXTAUTH_SECRET="smoke-test-secret-bukan-produksi" \
+          PORT=4017 HOSTNAME=127.0.0.1 \
+            node server.js > /tmp/smoke/server.log 2>&1 &
+          echo $! > /tmp/smoke/server.pid
+          for i in $(seq 1 30); do
+            curl -sf -o /dev/null http://127.0.0.1:4017/ && break || sleep 1
+          done
+          echo "Portal: $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4017/)"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4017/)" = "200"
+          echo "Health: $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4017/api/health)"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4017/api/health)" = "200"
+          kill "$(cat /tmp/smoke/server.pid)" || true
+
+      - name: Log server bila smoke test gagal
+        if: failure()
+        run: cat /tmp/smoke/server.log || true
+
+      - name: Lampirkan ke Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: pbb-standalone-v${{ env.VERSION }}.tar.gz
+          generate_release_notes: true
+
+      - name: Simpan artefak (workflow_dispatch)
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: pbb-standalone-v${{ env.VERSION }}
+          path: pbb-standalone-v${{ env.VERSION }}.tar.gz
