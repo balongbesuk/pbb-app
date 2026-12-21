@@ -1,5 +1,11 @@
 # Changelog
 
+## v10.6.6 - 2026-12-21: Data wilayah offline + token SecureStore (pbb-mobile v10.6.2)
+
+- **Data wilayah offline**: daftar WP petugas diunduh utuh ke HP (tombol "Unduh data wilayah", otomatis saat daftar dibuka/di-refresh; endpoint lama yang sama, PENARIK tetap dibatasi wilayahnya di server). Setelah itu daftar, pencarian nama/NOP/dusun, filter belum lunas, detail, dan tandai lunas jalan tanpa sinyal — perubahan masuk antrean offline yang sudah ada. Header daftar menampilkan stempel "Data wilayah per HH.MM • N WP tersimpan di HP" (peringatan bila lebih dari 24 jam) agar petugas tidak menagih dari data basi. Cache hanya berlaku untuk server+petugas+tahun yang sama, diperbarui per WP setelah tandai lunas/sinkron, dan **dihapus saat logout maupun login petugas lain**.
+- **Token di SecureStore**: token petugas pindah dari AsyncStorage biasa ke `expo-secure-store` (Keystore terenkripsi); token lama dari APK sebelumnya dipindah sekali lalu salinan lamanya dihapus, logout menghapus token dari SecureStore. Semua pemakai token (header API, peta GIS) lewat satu modul `auth-token.ts`.
+- Perubahan native (`expo-secure-store` + plugin): wajib build APK sekali (pbb-mobile v10.6.2, versionCode 108), setelah itu update JS kembali lewat OTA. Server tidak berubah, APK lama tetap kompatibel. Uji HP wajib: unduh wilayah -> mode pesawat -> cari + tandai lunas -> online terkirim; logout -> cache hilang; login ulang tetap masuk.
+
 ## v10.6.5 - 2026-12-21: Perbaiki Turnstile cek status tidak tampil
 
 - Penyebab: sitekey dibaca client dari `NEXT_PUBLIC_TURNSTILE_SITE_KEY` yang dibekukan saat build. Artefak hasil build di luar server (copy `.next`/standalone) bisa tidak membawanya, sementara `TURNSTILE_SECRET_KEY` di server tetap menuntut token — widget tidak tampil dan pencarian warga selalu ditolak "Verifikasi Turnstile diperlukan".

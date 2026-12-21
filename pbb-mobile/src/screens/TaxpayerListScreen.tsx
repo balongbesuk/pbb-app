@@ -3,7 +3,8 @@ import { View, Text, TextInput, ActivityIndicator, RefreshControl, FlatList, Swi
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import type { ScreenProps } from '../types/navigation';
-import { authenticatedFetch, formatCurrency } from '../utils/server';
+import { formatCurrency } from '../utils/server';
+import { cacheAgeLabel, downloadRegionCache, filterTaxpayers, isCacheStale, loadRegionCache, patchRegionCacheTaxpayer, type RegionCache } from '../utils/region-cache';
 import { ScalableButton } from '../components/ScalableButton';
 import { AppScreenHeader } from '../components/AppScreenHeader';
 import { AppEmptyState } from '../components/AppEmptyState';
@@ -16,13 +17,12 @@ export default function TaxpayerListScreen({ route, navigation }: ScreenProps<'T
   const { serverUrl, user, tahun, villageName, bapendaConfig } = route.params;
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [taxpayers, setTaxpayers] = useState<any[]>([]);
+  const [cache, setCache] = useState<RegionCache | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
   const [search, setSearch] = useState('');
   const [tempSearch, setTempSearch] = useState('');
   const [unpaidOnly, setUnpaidOnly] = useState(false);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [queuedOps, setQueuedOps] = useState<QueuedPaymentOp[]>([]);
   const myQueuedOps = queuedOps.filter((op) => op.serverUrl.replace(/\/+$/, '') === serverUrl.replace(/\/+$/, ''));
   const queuedTaxIds = new Set(myQueuedOps.map((op) => op.taxId));
@@ -42,34 +42,40 @@ export default function TaxpayerListScreen({ route, navigation }: ScreenProps<'T
     return () => clearTimeout(handler);
   }, [tempSearch]);
 
-  useEffect(() => { setPage(1); fetchTaxpayers(1, search, unpaidOnly); }, [search, unpaidOnly]);
+  const userId = String(user?.id || '');
+  const taxpayers = React.useMemo(
+    () => (cache ? filterTaxpayers(cache.taxpayers, search, unpaidOnly) : []),
+    [cache, search, unpaidOnly]
+  );
 
-  const fetchTaxpayers = async (pageNum: number, q: string, filterUnpaid: boolean) => {
-    if (pageNum > 1) setLoadingMore(true); else setLoading(true);
+  // Muat cache HP dulu (langsung tampil, jalan offline), lalu unduh ulang
+  // data wilayah di latar belakang bila ada sinyal.
+  const refreshRegion = useCallback(async (showSpinner: boolean) => {
+    if (showSpinner) setDownloading(true);
     try {
-      const params = new URLSearchParams({ tahun: tahun.toString(), search: q, page: pageNum.toString(), limit: '20' });
-      if (filterUnpaid) params.append('status', 'BELUM_LUNAS');
-      const res = await authenticatedFetch(serverUrl, `/api/mobile/officer/taxpayers?${params.toString()}`);
-      
-      if (!res.ok) {
-        console.warn(`Fetch taxpayers failed with status: ${res.status}`);
-        return;
-      }
-      
-      const data = await res.json();
-      if (data.success) { 
-        if (pageNum === 1) setTaxpayers(data.data); 
-        else setTaxpayers((p) => [...p, ...data.data]); 
-        setHasMore(data.hasMore); 
-      }
-    } catch (err) { 
-      console.error('fetchTaxpayers error:', err); 
+      const fresh = await downloadRegionCache(serverUrl, userId, tahun);
+      setCache(fresh);
+      setDownloadError('');
+    } catch (err: any) {
+      setDownloadError(err?.message || 'Gagal mengunduh data wilayah. Periksa koneksi.');
+    } finally {
+      setDownloading(false);
+      setLoading(false);
+      setRefreshing(false);
     }
-    finally { setLoading(false); setRefreshing(false); setLoadingMore(false); }
-  };
+  }, [serverUrl, userId, tahun]);
 
-  const onRefresh = async () => { setRefreshing(true); await syncOfflineQueue(serverUrl).catch(() => {}); setPage(1); fetchTaxpayers(1, search, unpaidOnly); };
-  const loadMore = () => { if (hasMore && !loadingMore) { const n = page + 1; setPage(n); fetchTaxpayers(n, search, unpaidOnly); } };
+  useEffect(() => {
+    let alive = true;
+    loadRegionCache(serverUrl, userId, tahun).then((saved) => {
+      if (!alive) return;
+      if (saved) { setCache(saved); setLoading(false); }
+      refreshRegion(!saved);
+    });
+    return () => { alive = false; };
+  }, [serverUrl, userId, tahun, refreshRegion]);
+
+  const onRefresh = async () => { setRefreshing(true); await syncOfflineQueue(serverUrl).catch(() => {}); refreshRegion(false); };
 
   const renderHeader = React.useMemo(() => (
     <AppScreenHeader title="Data wajib pajak" subtitle={villageName} onBack={() => navigation.goBack()}>
@@ -82,7 +88,7 @@ export default function TaxpayerListScreen({ route, navigation }: ScreenProps<'T
         </Text>
       </View>
       {myQueuedOps.length > 0 && (
-        <ScalableButton onPress={async () => { await syncOfflineQueue(serverUrl).catch(() => {}); fetchTaxpayers(1, search, unpaidOnly); }}>
+        <ScalableButton onPress={async () => { await syncOfflineQueue(serverUrl).catch(() => {}); refreshRegion(false); }}>
           <View style={{ marginTop: 14, backgroundColor: 'rgba(245, 158, 11, 0.18)', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, flexDirection: 'row', alignItems: 'center' }}>
             <Ionicons name="cloud-offline-outline" size={18} color="#fbbf24" />
             <Text style={{ color: 'white', fontSize: 12, fontWeight: '700', marginLeft: 10, flex: 1 }}>
@@ -90,6 +96,23 @@ export default function TaxpayerListScreen({ route, navigation }: ScreenProps<'T
             </Text>
           </View>
         </ScalableButton>
+      )}
+      <View style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center' }}>
+        <Ionicons name={cache ? 'cloud-done-outline' : 'cloud-offline-outline'} size={18} color={cache && !isCacheStale(cache.downloadedAt) ? '#6ee7b7' : '#fbbf24'} />
+        <Text style={{ color: 'white', fontSize: 12, fontWeight: '700', marginLeft: 8, flex: 1 }}>
+          {cache ? `${cacheAgeLabel(cache.downloadedAt)} • ${cache.taxpayers.length} WP tersimpan di HP` : 'Data wilayah belum tersimpan di HP'}
+        </Text>
+        <ScalableButton onPress={() => refreshRegion(true)} disabled={downloading}>
+          <View style={{ backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center' }}>
+            {downloading ? <ActivityIndicator color="white" size="small" /> : <Ionicons name="download-outline" size={15} color="white" />}
+            <Text style={{ color: 'white', fontSize: 12, fontWeight: '800', marginLeft: 6 }}>Unduh data wilayah</Text>
+          </View>
+        </ScalableButton>
+      </View>
+      {!!downloadError && (
+        <Text style={{ color: '#fca5a5', fontSize: 12, fontWeight: '600', marginTop: 8 }}>
+          {downloadError}{cache ? ' Menampilkan data tersimpan di HP.' : ''}
+        </Text>
       )}
       <View style={{ marginTop: 16, backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 20, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 }}>
         <Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.6)" />
@@ -107,13 +130,13 @@ export default function TaxpayerListScreen({ route, navigation }: ScreenProps<'T
         />
       </View>
     </AppScreenHeader>
-  ), [villageName, tempSearch, loading, unpaidOnly, health.server, myQueuedOps.length, search]);
+  ), [villageName, tempSearch, loading, unpaidOnly, health.server, myQueuedOps.length, cache, downloading, downloadError, refreshRegion]);
 
   const queuedKey = [...queuedTaxIds].join(',');
   const renderItem = useCallback(({ item: wp }: { item: any }) => {
     const t = wp.paymentStatus === 'LUNAS' ? statusTone.LUNAS : statusTone.PIUTANG;
     return (
-      <ScalableButton onPress={() => navigation.navigate('TaxpayerDetail', { serverUrl, taxpayer: wp, user, villageName, bapendaConfig, onUpdate: (u: any) => setTaxpayers((p) => p.map((x) => x.id === u.id ? u : x)) })} style={{ marginBottom: 12, paddingHorizontal: 24 }}>
+      <ScalableButton onPress={() => navigation.navigate('TaxpayerDetail', { serverUrl, taxpayer: wp, user, villageName, bapendaConfig, onUpdate: (u: any) => { setCache((c) => c ? { ...c, taxpayers: c.taxpayers.map((x) => x.id === u.id ? { ...x, ...u } : x) } : c); patchRegionCacheTaxpayer(serverUrl, userId, tahun, u).catch(() => {}); } })} style={{ marginBottom: 12, paddingHorizontal: 24 }}>
         <View style={{ backgroundColor: appTheme.colors.surface, borderRadius: 24, padding: 18, ...appTheme.shadow.card }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <View style={{ flex: 1, marginRight: 10 }}>
@@ -146,20 +169,17 @@ export default function TaxpayerListScreen({ route, navigation }: ScreenProps<'T
         </View>
       </ScalableButton>
     );
-  }, [tahun, queuedKey, navigation, serverUrl, user, villageName, bapendaConfig]);
+  }, [tahun, queuedKey, navigation, serverUrl, user, userId, villageName, bapendaConfig]);
 
   return (
     <View style={{ flex: 1, backgroundColor: appTheme.colors.bg }}>
       <FlatList data={taxpayers} extraData={queuedKey} keyExtractor={(i) => String(i.id)} renderItem={renderItem}
         ListHeaderComponent={renderHeader} ListHeaderComponentStyle={{ marginBottom: 18 }}
-        ListEmptyComponent={loading ? <View style={{ paddingHorizontal: 24 }}><AppSkeletonCard lines={3} /><AppSkeletonCard lines={3} /></View> : (tempSearch.length > 0 ? <View style={{ paddingHorizontal: 24 }}><AppEmptyState icon="documents-outline" title="Tidak ditemukan" description="Coba kata kunci lain." /></View> : null)}
-        ListFooterComponent={<View style={{ paddingHorizontal: 24, paddingBottom: 60 }}>
-          {taxpayers.length > 0 && hasMore && <ScalableButton onPress={loadMore}><View style={{ backgroundColor: appTheme.colors.surface, borderRadius: 18, paddingVertical: 15, alignItems: 'center', ...appTheme.shadow.soft }}><Text style={{ color: appTheme.colors.primary, fontSize: 13, fontWeight: '700' }}>Muat lebih banyak</Text></View></ScalableButton>}
-          {loadingMore && <ActivityIndicator color={appTheme.colors.primary} style={{ marginTop: 14 }} />}
-        </View>}
+        ListEmptyComponent={loading ? <View style={{ paddingHorizontal: 24 }}><AppSkeletonCard lines={3} /><AppSkeletonCard lines={3} /></View> : (tempSearch.length > 0 || !cache ? <View style={{ paddingHorizontal: 24 }}><AppEmptyState icon="documents-outline" title={cache ? "Tidak ditemukan" : "Belum ada data wilayah"} description={cache ? "Coba kata kunci lain." : "Tekan Unduh data wilayah saat ada sinyal, setelah itu daftar ini jalan tanpa sinyal."} /></View> : null)}
+        ListFooterComponent={<View style={{ paddingBottom: 60 }} />}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={appTheme.colors.primary} />}
         showsVerticalScrollIndicator={false} initialNumToRender={8} windowSize={7} maxToRenderPerBatch={10} removeClippedSubviews
-        onEndReachedThreshold={0.4} onEndReached={() => { if (hasMore && !loadingMore) loadMore(); }} />
+        />
       <StatusBar style="light" />
     </View>
   );

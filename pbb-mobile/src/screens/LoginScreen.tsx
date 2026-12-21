@@ -6,6 +6,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { setAuthToken } from '../utils/auth-token';
+import { clearRegionCache } from '../utils/region-cache';
 import type { ScreenProps } from '../types/navigation';
 import { joinServerUrl } from '../utils/server';
 import { ScalableButton } from '../components/ScalableButton';
@@ -33,7 +35,8 @@ export default function LoginScreen({ route, navigation }: ScreenProps<'Login'>)
       if (response.ok) {
         const data = await response.json();
         if (data.success) {
-          if (data.magicToken) await AsyncStorage.setItem('@admin_magic_token', data.magicToken);
+          if (data.magicToken) await setAuthToken(data.magicToken);
+          await clearRegionCache(); // ganti petugas: cache wilayah lama tidak boleh terbawa
           await AsyncStorage.setItem('@auth_user', JSON.stringify(data.user));
           
           if (expoPushToken?.data) {

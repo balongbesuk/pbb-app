@@ -2,7 +2,7 @@
   "expo": {
     "name": "PBB Mobile",
     "slug": "pbb-mobile",
-    "version": "10.6.1",
+    "version": "10.6.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -16,7 +16,7 @@
     },
     "android": {
       "package": "com.balongbesuk.pbbmobile",
-      "versionCode": 107,
+      "versionCode": 108,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
@@ -33,7 +33,8 @@
       }
     },
     "plugins": [
-      "expo-sharing"
+      "expo-sharing",
+      "expo-secure-store"
     ],
     "runtimeVersion": {
       "policy": "appVersion"

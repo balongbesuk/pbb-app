@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, ActivityIndicator, Platform } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getAuthToken } from '../utils/auth-token';
 import { WebView } from 'react-native-webview';
 import { StatusBar } from 'expo-status-bar';
 import type { ScreenProps } from '../types/navigation';
@@ -25,7 +25,7 @@ export default function GisMapScreen({ route, navigation }: ScreenProps<'GisMap'
       const base = normalizeServerUrl(serverUrl);
       const cacheBuster = `_t=${Date.now()}`;
       try {
-        const token = await AsyncStorage.getItem('@admin_magic_token');
+        const token = await getAuthToken();
         if (token) {
           setMapUrl(joinServerUrl(base, `/mobile-map.html?token=${encodeURIComponent(token)}&${cacheBuster}`));
           return;

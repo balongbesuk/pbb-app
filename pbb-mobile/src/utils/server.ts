@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getAuthToken } from './auth-token';
 
 export const normalizeServerUrl = (serverUrl: string, defaultToHttps = false) => {
   let url = serverUrl.trim();
@@ -19,7 +19,7 @@ export const joinServerUrl = (serverUrl: string, path: string) => {
 };
 
 export const getAuthHeaders = async (headers: HeadersInit = {}) => {
-  const token = await AsyncStorage.getItem('@admin_magic_token');
+  const token = await getAuthToken();
   return {
     ...headers,
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
