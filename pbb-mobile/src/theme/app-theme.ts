@@ -108,8 +108,8 @@ export const appTheme = {
     body: { fontSize: 14, fontWeight: '500' as const, lineHeight: 22 },
     bodyBold: { fontSize: 14, fontWeight: '700' as const, lineHeight: 22 },
     caption: { fontSize: 12, fontWeight: '600' as const, lineHeight: 18 },
-    label: { fontSize: 11, fontWeight: '800' as const, letterSpacing: 0.8 },
-    badge: { fontSize: 10, fontWeight: '900' as const, letterSpacing: 0.6 },
+    label: { fontSize: 12, fontWeight: '800' as const, letterSpacing: 0.8 },
+    badge: { fontSize: 12, fontWeight: '900' as const, letterSpacing: 0.6 },
     mono: { fontSize: 13, fontWeight: '600' as const, letterSpacing: 0.4 },
   },
 };

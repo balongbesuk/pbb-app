@@ -214,7 +214,7 @@ export default function PaymentCheckScreen({ route, navigation }: ScreenProps<'P
           
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: health.bapenda ? appTheme.colors.success : appTheme.colors.danger, marginRight: 8 }} />
-            <Text style={{ color: 'white', fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+            <Text style={{ color: 'white', fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 }}>
               Sumber Data: {health.bapenda ? 'Terhubung (Online)' : 'Down (Offline)'}
             </Text>
           </View>
@@ -252,9 +252,9 @@ export default function PaymentCheckScreen({ route, navigation }: ScreenProps<'P
                     <ScalableButton key={idx} onPress={() => { setNop(p.nop); fetchTaxData(p.nop); }} style={{ marginRight: 10 }}>
                       <View style={{ width: 180, backgroundColor: appTheme.colors.surface, borderRadius: 22, padding: 16, ...appTheme.shadow.soft }}>
                         <Text style={{ color: appTheme.colors.text, fontSize: 14, fontWeight: '700' }} numberOfLines={1}>{p.name}</Text>
-                        <Text style={{ color: appTheme.colors.textSoft, fontSize: 11, fontWeight: '500', marginTop: 3 }}>{p.nop}</Text>
+                        <Text style={{ color: appTheme.colors.textSoft, fontSize: 12, fontWeight: '500', marginTop: 3 }}>{p.nop}</Text>
                         {p.status && <View style={{ alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: t.bg }}>
-                          <Text style={{ color: t.text, fontSize: 10, fontWeight: '700' }}>{p.status === 'LUNAS' ? 'Lunas' : 'Belum Lunas'}</Text>
+                          <Text style={{ color: t.text, fontSize: 12, fontWeight: '700' }}>{p.status === 'LUNAS' ? 'Lunas' : 'Belum Lunas'}</Text>
                         </View>}
                       </View>
                     </ScalableButton>
@@ -271,7 +271,7 @@ export default function PaymentCheckScreen({ route, navigation }: ScreenProps<'P
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <View style={{ flex: 1, marginRight: 10 }}>
                     <View style={{ alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: t.bg, marginBottom: 10 }}>
-                      <Text style={{ color: t.text, fontSize: 10, fontWeight: '700' }}>{item.status === 'LUNAS' ? 'Lunas' : 'Belum Lunas'}</Text>
+                      <Text style={{ color: t.text, fontSize: 12, fontWeight: '700' }}>{item.status === 'LUNAS' ? 'Lunas' : 'Belum Lunas'}</Text>
                     </View>
                     <Text style={{ color: appTheme.colors.text, fontSize: 18, fontWeight: '800', letterSpacing: -0.3 }} numberOfLines={2}>{item.namaWp}</Text>
                     <Text style={{ color: appTheme.colors.textSoft, fontSize: 12, fontWeight: '500', marginTop: 3 }}>{item.nop}</Text>
@@ -284,17 +284,17 @@ export default function PaymentCheckScreen({ route, navigation }: ScreenProps<'P
                 </View>
                 <View style={{ marginTop: 16, flexDirection: 'row' }}>
                   <View style={{ flex: 1, backgroundColor: appTheme.colors.surfaceMuted, borderRadius: 18, padding: 14, marginRight: 8 }}>
-                    <Text style={{ color: appTheme.colors.textMuted, fontSize: 11, fontWeight: '600' }}>Objek pajak</Text>
+                    <Text style={{ color: appTheme.colors.textMuted, fontSize: 12, fontWeight: '600' }}>Objek pajak</Text>
                     <Text style={{ color: appTheme.colors.text, fontSize: 13, fontWeight: '600', marginTop: 5 }} numberOfLines={2}>{item.alamatObjek || item.alamat || '-'}</Text>
                   </View>
                   <View style={{ width: 100, backgroundColor: appTheme.colors.primaryLight, borderRadius: 18, padding: 14 }}>
-                    <Text style={{ color: appTheme.colors.textMuted, fontSize: 11, fontWeight: '600' }}>Tahun</Text>
+                    <Text style={{ color: appTheme.colors.textMuted, fontSize: 12, fontWeight: '600' }}>Tahun</Text>
                     <Text style={{ color: appTheme.colors.primary, fontSize: 18, fontWeight: '800', marginTop: 5 }}>{item.tahun}</Text>
                   </View>
                 </View>
                 <View style={{ marginTop: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <View>
-                    <Text style={{ color: appTheme.colors.textMuted, fontSize: 11, fontWeight: '600' }}>Total tagihan</Text>
+                    <Text style={{ color: appTheme.colors.textMuted, fontSize: 12, fontWeight: '600' }}>Total tagihan</Text>
                     <Text style={{ color: t.text, fontSize: 24, fontWeight: '800', marginTop: 3, letterSpacing: -0.3 }}>Rp {Number(item.tagihanPajak || item.tagihan || item.ketetapan || 0).toLocaleString('id-ID')}</Text>
                   </View>
                   {item.status === 'LUNAS' && <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: appTheme.colors.successSoft, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="checkmark" size={22} color={appTheme.colors.success} /></View>}
@@ -316,7 +316,7 @@ export default function PaymentCheckScreen({ route, navigation }: ScreenProps<'P
 
       <AppModalCard visible={syncModal.visible} title={modalTone.title} message={syncModal.message} icon={modalTone.icon} iconColor={modalTone.color} iconBg={modalTone.bg} onRequestClose={() => setSyncModal({ ...syncModal, visible: false })}>
         {syncModal.wpData && <View style={{ marginTop: 14, backgroundColor: appTheme.colors.surfaceMuted, borderRadius: 18, padding: 14 }}>
-          <Text style={{ color: appTheme.colors.textMuted, fontSize: 11, fontWeight: '600' }}>Objek pajak</Text>
+          <Text style={{ color: appTheme.colors.textMuted, fontSize: 12, fontWeight: '600' }}>Objek pajak</Text>
           <Text style={{ color: appTheme.colors.text, fontSize: 14, fontWeight: '700', marginTop: 3 }}>{syncModal.wpData.namaWp}</Text>
           <Text style={{ color: appTheme.colors.textSoft, fontSize: 12, fontWeight: '500', marginTop: 2 }}>{syncModal.wpData.nop}</Text>
         </View>}

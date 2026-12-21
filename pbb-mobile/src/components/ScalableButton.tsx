@@ -54,7 +54,8 @@ export const ScalableButton: React.FC<ScalableButtonProps> = ({
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       disabled={disabled}
-      style={[style, animatedStyle]}
+      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+      style={[{ minHeight: 44, justifyContent: 'center' }, style, animatedStyle]}
       android_ripple={{ color: 'rgba(59,91,219,0.08)', borderless: false }}
     >
       {children}

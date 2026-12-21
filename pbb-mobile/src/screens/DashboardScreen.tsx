@@ -152,7 +152,7 @@ export default function DashboardScreen({ route, navigation }: ScreenProps<'Dash
                       <Text style={{ color: 'white', fontSize: 12, fontWeight: '800' }}>
                         {!health.server ? 'Koneksi Server Terputus' : 'Sumber Data Bapenda Down'}
                       </Text>
-                      <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 10, fontWeight: '500' }}>
+                      <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 12, fontWeight: '500' }}>
                         {!health.server ? 'Pastikan koneksi internet Anda stabil atau server desa sedang aktif.' : 'Beberapa fitur sinkronisasi data pusat mungkin tidak tersedia.'}
                       </Text>
                     </View>

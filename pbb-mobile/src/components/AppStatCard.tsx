@@ -22,7 +22,7 @@ export function AppStatCard({ label, value, tone = 'light', compact = false }: A
           borderColor: 'rgba(255,255,255,0.15)',
         }}
       >
-        <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 11, fontWeight: '600', letterSpacing: 0.3 }}>{label}</Text>
+        <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 12, fontWeight: '600', letterSpacing: 0.3 }}>{label}</Text>
         <Text style={{ color: 'white', fontSize: compact ? 15 : 20, fontWeight: '800', marginTop: 4 }}>{value}</Text>
       </View>
     );

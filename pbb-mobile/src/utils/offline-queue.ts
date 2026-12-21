@@ -4,6 +4,7 @@ import {
   createClientOpId,
   enqueueOp,
   isSyncable,
+  nextSyncDelayMs,
   rebaseAfterSync,
   type QueuedPaymentOp,
   type QueuedPaymentStatus,
@@ -275,4 +276,42 @@ export async function resolveQueuedOp(
   };
   await saveQueue(queue.map((q) => (q.clientOpId === clientOpId ? forced : q)));
   return syncOfflineQueue(serverUrl);
+}
+
+/**
+ * Sinkron otomatis tanpa modul native (agar tetap bisa OTA): selama ada
+ * antrean pending dan aplikasi di depan, coba kirim berkala dengan jeda
+ * naik (15 dtk -> 2 menit). Sinyal kembali = kiriman berikutnya berhasil
+ * sendiri, petugas tidak perlu menekan tombol / membuka ulang aplikasi.
+ * NetInfo asli butuh library native + build APK; ini pengganti JS-nya.
+ * Mengembalikan fungsi berhenti.
+ */
+export function startAutoSync(getServerUrl: () => Promise<string | null>): () => void {
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let attempt = 0;
+  let pending = 0;
+
+  const schedule = () => {
+    if (stopped || timer || pending === 0) return;
+    timer = setTimeout(run, nextSyncDelayMs(attempt));
+  };
+  const run = async () => {
+    timer = null;
+    if (stopped || pending === 0) return;
+    const serverUrl = await getServerUrl().catch(() => null);
+    if (!serverUrl) { attempt += 1; schedule(); return; }
+    const summary = await syncOfflineQueue(serverUrl).catch(() => null);
+    // Berhasil sebagian/semua: jeda reset. Masih ada pending: coba lagi.
+    attempt = summary && summary.synced > 0 ? 0 : attempt + 1;
+    schedule();
+  };
+  const unsubscribe = subscribeOfflineQueue((queue) => {
+    const next = queue.filter((q) => q.state === 'pending').length;
+    if (next > pending) attempt = 0; // perubahan baru: coba cepat
+    pending = next;
+    if (pending === 0 && timer) { clearTimeout(timer); timer = null; }
+    schedule();
+  });
+  return () => { stopped = true; if (timer) clearTimeout(timer); unsubscribe(); };
 }

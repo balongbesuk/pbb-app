@@ -55,7 +55,7 @@ export default function GisMapScreen({ route, navigation }: ScreenProps<'GisMap'
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: health.server ? appTheme.colors.success : appTheme.colors.danger, marginRight: 6 }} />
-            <Text style={{ color: 'white', fontSize: 10, fontWeight: '700', textTransform: 'uppercase' }}>
+            <Text style={{ color: 'white', fontSize: 12, fontWeight: '700', textTransform: 'uppercase' }}>
               Status Server: {health.server ? 'Online' : 'Offline'}
             </Text>
           </View>

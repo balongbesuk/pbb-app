@@ -159,3 +159,22 @@ describe("antrean offline HP", () => {
     expect(isSyncable(op({ state: "conflict" }), "https://pbb.contoh.id", "user-1")).toBe(false);
   });
 });
+
+import { conflictExplanation, nextSyncDelayMs } from "../../../pbb-mobile/src/utils/offline-queue-core";
+
+describe("sinkron otomatis + bahasa konflik", () => {
+  it("jeda coba naik 15 dtk sampai mentok 2 menit", () => {
+    expect(nextSyncDelayMs(0)).toBe(15_000);
+    expect(nextSyncDelayMs(1)).toBe(30_000);
+    expect(nextSyncDelayMs(10)).toBe(120_000);
+  });
+  it("konflik lunas dijelaskan bahasa petugas", () => {
+    const text = conflictExplanation({
+      clientOpId: "op-1", serverUrl: "https://x", userId: "1", taxId: 1,
+      namaWp: "A", nop: "1", status: "BELUM_LUNAS", baseStatus: "BELUM_LUNAS",
+      baseUpdatedAt: null, queuedAt: "", attempts: 1, state: "conflict", serverStatus: "LUNAS",
+    });
+    expect(text).toContain("sudah dibayar lewat Bapenda");
+    expect(text).toContain("terima data server");
+  });
+});

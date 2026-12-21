@@ -85,3 +85,22 @@ export function isSyncable(op: QueuedPaymentOp, serverUrl: string, userId: strin
   if (op.userId && userId && op.userId !== userId) return false;
   return true;
 }
+
+/** Jeda coba sinkron berikutnya: 15 dtk, naik 2x, mentok 2 menit. */
+export function nextSyncDelayMs(attempt: number): number {
+  return Math.min(15_000 * 2 ** Math.max(attempt, 0), 120_000);
+}
+
+const STATUS_LABEL: Record<string, string> = {
+  LUNAS: 'lunas', BELUM_LUNAS: 'belum lunas', TIDAK_TERBIT: 'tidak terbit', SUSPEND: 'sengketa',
+};
+
+/** Penjelasan konflik bahasa petugas, bukan istilah server. */
+export function conflictExplanation(op: QueuedPaymentOp): string {
+  const server = STATUS_LABEL[op.serverStatus || ''] || 'berubah';
+  const mine = STATUS_LABEL[op.status] || op.status;
+  const sebab = op.serverStatus === 'LUNAS'
+    ? 'Kemungkinan sudah dibayar lewat Bapenda, admin, atau petugas lain.'
+    : 'Data di server sudah diubah orang lain sejak Anda melihatnya.';
+  return `Di server data ini sekarang ${server}, sedangkan perubahan Anda di HP: ${mine}. ${sebab} Pilih terima data server, atau tetap pakai perubahan Anda.`;
+}

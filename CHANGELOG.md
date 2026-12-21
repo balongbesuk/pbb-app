@@ -1,5 +1,13 @@
 # Changelog
 
+## v10.6.7 - 2026-12-21: Android sinkron otomatis + disiplin OTA + UI lapangan (JS/OTA)
+
+- **Sinkron otomatis**: selama ada antrean pending dan aplikasi di depan, kiriman dicoba berkala (15 detik naik sampai 2 menit) — sinyal kembali, antrean terkirim sendiri tanpa tombol/buka ulang. Sengaja JS murni tanpa NetInfo (library native) agar tetap bisa OTA; NetInfo asli menunggu build native berikutnya bila diinginkan.
+- **Indikator antrean selalu terlihat** di dashboard petugas: jumlah belum terkirim / perlu keputusan + tombol "Kirim sekarang". Konflik dijelaskan bahasa petugas ("kemungkinan sudah dibayar lewat Bapenda...") dengan tombol **Terima data server** / **Tetap pakai perubahan saya**.
+- **Disiplin OTA**: versi + kanal update tampil di dashboard petugas untuk laporan masalah; `version` app.json TIDAK naik (tetap 10.6.2/versionCode 108) karena perubahan JS saja — kirim lewat OTA, uji preview dulu baru production.
+- **UI lapangan**: teks minimum 12px (label/badge tema dan semua layar, sebelumnya 9-11px), target sentuh tombol minimum 44px + hitSlop, dashboard menampilkan data terakhir tersimpan seketika lalu memperbarui di latar.
+- Server tidak berubah, APK lama kompatibel. Uji HP: mode pesawat tandai lunas -> online tanpa menekan apa pun antrean terkirim; indikator dashboard hilang; konflik Bapenda terbaca jelas.
+
 ## v10.6.6 - 2026-12-21: Data wilayah offline + token SecureStore (pbb-mobile v10.6.2)
 
 - **Data wilayah offline**: daftar WP petugas diunduh utuh ke HP (tombol "Unduh data wilayah", otomatis saat daftar dibuka/di-refresh; endpoint lama yang sama, PENARIK tetap dibatasi wilayahnya di server). Setelah itu daftar, pencarian nama/NOP/dusun, filter belum lunas, detail, dan tandai lunas jalan tanpa sinyal — perubahan masuk antrean offline yang sudah ada. Header daftar menampilkan stempel "Data wilayah per HH.MM • N WP tersimpan di HP" (peringatan bila lebih dari 24 jam) agar petugas tidak menagih dari data basi. Cache hanya berlaku untuk server+petugas+tahun yang sama, diperbarui per WP setelah tandai lunas/sinkron, dan **dihapus saat logout maupun login petugas lain**.

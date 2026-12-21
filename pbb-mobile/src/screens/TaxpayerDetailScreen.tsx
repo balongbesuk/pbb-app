@@ -14,6 +14,7 @@ import { AppScreenHeader } from '../components/AppScreenHeader';
 import { AppActionCard } from '../components/AppActionCard';
 import { AppModalCard } from '../components/AppModalCard';
 import { useServerHealth } from '../utils/hooks';
+import { conflictExplanation } from '../utils/offline-queue-core';
 import { enqueuePaymentChange, resolveQueuedOp, subscribeOfflineQueue, syncOfflineQueue, type QueuedPaymentOp, type QueuedPaymentStatus } from '../utils/offline-queue';
 import { appTheme, statusTone } from '../theme/app-theme';
 
@@ -250,11 +251,11 @@ export default function TaxpayerDetailScreen({ route, navigation }: ScreenProps<
             {/* Flexible Status & Officer Section */}
             <View style={{ backgroundColor: appTheme.colors.surfaceMuted, borderRadius: 24, padding: 8, marginBottom: 20, borderWidth: 1, borderColor: 'rgba(0,0,0,0.03)', flexDirection: 'row' }}>
               <View style={{ flex: 1, backgroundColor: tone.bg, borderRadius: 18, padding: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(0,0,0,0.02)' }}>
-                <Text style={{ color: 'rgba(0,0,0,0.35)', ...appTheme.typo.label, fontSize: 9, letterSpacing: 1 }}>STATUS</Text>
+                <Text style={{ color: 'rgba(0,0,0,0.35)', ...appTheme.typo.label, fontSize: 12, letterSpacing: 1 }}>STATUS</Text>
                 <Text style={{ color: tone.text, ...appTheme.typo.bodyBold, fontSize: 16, marginTop: 4 }}>{tone.label.toUpperCase()}</Text>
               </View>
               <View style={{ flex: 1.5, padding: 16, justifyContent: 'center', paddingLeft: 16 }}>
-                <Text style={{ color: 'rgba(0,0,0,0.35)', ...appTheme.typo.label, fontSize: 9, letterSpacing: 1 }}>PETUGAS</Text>
+                <Text style={{ color: 'rgba(0,0,0,0.35)', ...appTheme.typo.label, fontSize: 12, letterSpacing: 1 }}>PETUGAS</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginTop: 4 }}>
                   <Ionicons name="person-circle" size={20} color={appTheme.colors.primary} style={{ marginTop: 2, marginRight: 8 }} />
                   <Text style={{ color: appTheme.colors.text, ...appTheme.typo.bodyBold, fontSize: 15, flex: 1, lineHeight: 20 }}>{user?.name || 'Petugas'}</Text>
@@ -277,25 +278,25 @@ export default function TaxpayerDetailScreen({ route, navigation }: ScreenProps<
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Ionicons name={conflictOp ? 'alert-circle-outline' : 'cloud-offline-outline'} size={20} color={conflictOp ? appTheme.colors.danger : appTheme.colors.warning} />
                 <Text style={{ color: appTheme.colors.text, ...appTheme.typo.bodyBold, marginLeft: 10, flex: 1 }}>
-                  {conflictOp ? 'Antrean konflik dengan server' : `${myQueuedOps.length} perubahan menunggu sinkron`}
+                  {conflictOp ? 'Data sudah berubah di server' : `${myQueuedOps.length} perubahan menunggu sinkron`}
                 </Text>
               </View>
               <Text style={{ color: appTheme.colors.textMuted, ...appTheme.typo.caption, marginTop: 8 }}>
                 {conflictOp
-                  ? `Server: ${conflictOp.serverStatus || '-'} · Antrean Anda: ${conflictOp.status}. ${conflictOp.lastError || ''}`
-                  : 'Tersimpan aman di HP dan terkirim otomatis saat online.'}
+                  ? conflictExplanation(conflictOp)
+                  : 'Tersimpan aman di HP dan terkirim otomatis saat sinyal kembali.'}
               </Text>
               <View style={{ flexDirection: 'row', marginTop: 14, gap: 10 }}>
                 {conflictOp ? (
                   <>
                     <ScalableButton onPress={() => handleResolveQueued(conflictOp, 'force')} style={{ flex: 1 }}>
                       <View style={{ backgroundColor: appTheme.colors.danger, borderRadius: 16, paddingVertical: 13, alignItems: 'center' }}>
-                        <Text style={{ color: 'white', ...appTheme.typo.bodyBold }}>Kirim paksa</Text>
+                        <Text style={{ color: 'white', ...appTheme.typo.bodyBold }}>Tetap pakai perubahan saya</Text>
                       </View>
                     </ScalableButton>
                     <ScalableButton onPress={() => handleResolveQueued(conflictOp, 'discard')} style={{ flex: 1 }}>
                       <View style={{ backgroundColor: appTheme.colors.surface, borderRadius: 16, paddingVertical: 13, alignItems: 'center' }}>
-                        <Text style={{ color: appTheme.colors.text, ...appTheme.typo.bodyBold }}>Buang antrean</Text>
+                        <Text style={{ color: appTheme.colors.text, ...appTheme.typo.bodyBold }}>Terima data server</Text>
                       </View>
                     </ScalableButton>
                   </>
@@ -319,7 +320,7 @@ export default function TaxpayerDetailScreen({ route, navigation }: ScreenProps<
             <Animated.View entering={FadeInDown.delay(400)} style={{ marginTop: 14 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, paddingHorizontal: 4 }}>
                 <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: health.bapenda ? appTheme.colors.success : appTheme.colors.danger, marginRight: 6 }} />
-                <Text style={{ color: appTheme.colors.textMuted, fontSize: 10, fontWeight: '700', textTransform: 'uppercase' }}>
+                <Text style={{ color: appTheme.colors.textMuted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' }}>
                   Status Sumber Data: {health.bapenda ? 'Online' : 'Gangguan'}
                 </Text>
               </View>

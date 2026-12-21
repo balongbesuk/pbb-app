@@ -21,6 +21,9 @@ import { appTheme } from '../theme/app-theme';
 import { usePushNotifications } from '../utils/usePushNotifications';
 import { deleteAuthToken } from '../utils/auth-token';
 import { clearRegionCache } from '../utils/region-cache';
+import { subscribeOfflineQueue, syncOfflineQueue, type QueuedPaymentOp } from '../utils/offline-queue';
+import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
 
 export default function AdminDashboardScreen({ route, navigation }: ScreenProps<'AdminDashboard'>) {
   const { serverUrl, user, villageName } = route.params;
@@ -29,6 +32,9 @@ export default function AdminDashboardScreen({ route, navigation }: ScreenProps<
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [bapendaConfig, setBapendaConfig] = useState<any>(null);
   const [logoutModalVisible, setLogoutModalVisible] = useState(false);
+  const [queuedOps, setQueuedOps] = useState<QueuedPaymentOp[]>([]);
+  const [syncing, setSyncing] = useState(false);
+  const [fromCache, setFromCache] = useState(false);
 
   const { health } = useServerHealth(serverUrl);
   const { expoPushToken } = usePushNotifications();
@@ -36,7 +42,18 @@ export default function AdminDashboardScreen({ route, navigation }: ScreenProps<
   const firstName = user?.name?.trim()?.split(/\s+/)[0] || 'Petugas';
   const currentYear = dashboardData?.tahunPajak || new Date().getFullYear();
 
-  useEffect(() => { fetchDashboard(); }, []);
+  useEffect(() => subscribeOfflineQueue(setQueuedOps), []);
+  useEffect(() => { loadCachedDashboard(); fetchDashboard(); }, []);
+
+  const cacheKey = `@dashboard_cache_${serverUrl}_${user?.id || ''}`;
+  const loadCachedDashboard = async () => {
+    try {
+      const raw = await AsyncStorage.getItem(cacheKey);
+      if (!raw) return;
+      const cached = JSON.parse(raw);
+      if (cached?.success) { setDashboardData(cached); if (cached.villageConfig) setBapendaConfig(cached.villageConfig); setFromCache(true); setLoading(false); }
+    } catch {}
+  };
 
   useEffect(() => {
     if (expoPushToken?.data && user?.id) {
@@ -62,7 +79,7 @@ export default function AdminDashboardScreen({ route, navigation }: ScreenProps<
       const res = await authenticatedFetch(serverUrl, url);
       if (res.ok) {
         const data = await res.json();
-        if (data.success) { setDashboardData(data); if (data.villageConfig) setBapendaConfig(data.villageConfig); }
+        if (data.success) { setDashboardData(data); setFromCache(false); if (data.villageConfig) setBapendaConfig(data.villageConfig); AsyncStorage.setItem(cacheKey, JSON.stringify(data)).catch(() => {}); }
       }
     } catch (err) { console.error('Fetch Dashboard Error:', err); }
     finally { setLoading(false); setRefreshing(false); }
@@ -127,7 +144,7 @@ export default function AdminDashboardScreen({ route, navigation }: ScreenProps<
                     borderColor: '#0f172a',
                     zIndex: 10
                   }}>
-                    <Text style={{ color: 'white', fontSize: 10, fontWeight: '900' }}>{dashboardData.unreadNotificationsCount}</Text>
+                    <Text style={{ color: 'white', fontSize: 12, fontWeight: '900' }}>{dashboardData.unreadNotificationsCount}</Text>
                   </View>
                 )}
               </View>
@@ -148,7 +165,7 @@ export default function AdminDashboardScreen({ route, navigation }: ScreenProps<
                   <Text style={{ color: 'white', fontSize: 12, fontWeight: '800' }}>
                     {!health.server ? 'Koneksi Server Terputus' : 'Sumber Data Bapenda Down'}
                   </Text>
-                  <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 10, fontWeight: '500' }}>
+                  <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 12, fontWeight: '500' }}>
                     {!health.server ? 'Pastikan koneksi internet Anda stabil atau server desa sedang aktif.' : 'Sinkronisasi data Bapenda mungkin tidak akurat sementara.'}
                   </Text>
                 </View>
@@ -191,6 +208,30 @@ export default function AdminDashboardScreen({ route, navigation }: ScreenProps<
         </AppScreenHeader>
 
         <View style={{ paddingHorizontal: 24, marginTop: 28 }}>
+          {queuedOps.length > 0 && (
+            <Animated.View entering={FadeInDown.delay(150)} style={{ marginBottom: 20, backgroundColor: queuedOps.some((q) => q.state !== 'pending') ? appTheme.colors.dangerSoft : appTheme.colors.warningSoft, borderRadius: 24, padding: 18, borderWidth: 1, borderColor: 'rgba(0,0,0,0.04)' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name={queuedOps.some((q) => q.state !== 'pending') ? 'alert-circle-outline' : 'cloud-upload-outline'} size={22} color={queuedOps.some((q) => q.state !== 'pending') ? appTheme.colors.danger : appTheme.colors.warning} />
+                <Text style={{ color: appTheme.colors.text, ...appTheme.typo.bodyBold, marginLeft: 10, flex: 1 }}>
+                  {queuedOps.filter((q) => q.state === 'pending').length} perubahan belum terkirim
+                  {queuedOps.some((q) => q.state !== 'pending') ? ` · ${queuedOps.filter((q) => q.state !== 'pending').length} perlu keputusan` : ''}
+                </Text>
+              </View>
+              <Text style={{ color: appTheme.colors.textMuted, ...appTheme.typo.caption, marginTop: 8 }}>
+                {queuedOps.some((q) => q.state !== 'pending')
+                  ? 'Ada data yang sudah berubah di server. Buka daftar wajib pajak, lalu detail WP-nya untuk memutuskan.'
+                  : 'Tersimpan aman di HP, terkirim otomatis saat sinyal kembali.'}
+              </Text>
+              <ScalableButton disabled={syncing} onPress={async () => { setSyncing(true); try { await syncOfflineQueue(serverUrl); } catch {} finally { setSyncing(false); } }} style={{ marginTop: 14 }}>
+                <View style={{ backgroundColor: appTheme.colors.primary, borderRadius: 16, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ color: 'white', ...appTheme.typo.bodyBold }}>{syncing ? 'Mengirim...' : 'Kirim sekarang'}</Text>
+                </View>
+              </ScalableButton>
+            </Animated.View>
+          )}
+          {fromCache && (
+            <Text style={{ color: appTheme.colors.textSoft, ...appTheme.typo.caption, marginBottom: 16 }}>Menampilkan data terakhir tersimpan, memperbarui di latar...</Text>
+          )}
           <Animated.View entering={FadeInDown.delay(200)}>
             <AppSectionTitle title="Layanan Operasional" />
             {actionCards.map((c, idx) => (
@@ -223,7 +264,10 @@ export default function AdminDashboardScreen({ route, navigation }: ScreenProps<
             </View>
           </Animated.View>
 
-          <Animated.View entering={FadeInDown.delay(800)} style={{ marginTop: 24 }}>
+          <Text style={{ color: appTheme.colors.textSoft, ...appTheme.typo.caption, textAlign: 'center', marginTop: 24 }}>
+            Versi {Constants.expoConfig?.version || '-'} · kanal {Updates.channel || 'bawaan APK'}{Updates.updateId ? ` · update ${Updates.updateId.slice(0, 8)}` : ''}
+          </Text>
+          <Animated.View entering={FadeInDown.delay(800)} style={{ marginTop: 16 }}>
             <ScalableButton onPress={() => setLogoutModalVisible(true)}>
               <View style={{ backgroundColor: appTheme.colors.surface, borderRadius: 24, paddingVertical: 18, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', ...appTheme.shadow.soft, borderWidth: 1, borderColor: appTheme.colors.borderLight }}>
                 <Ionicons name="log-out-outline" size={20} color={appTheme.colors.danger} />
