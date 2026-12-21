@@ -47,6 +47,7 @@
     "typescript": "~5.9.2"
   },
   "overrides": {
+    "expo-font": "55.0.8",
     "glob": "14.0.6",
     "minimatch": "11.0.10",
     "xmldom": "npm:@xmldom/xmldom@0.9.12",
