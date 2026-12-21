@@ -83,7 +83,7 @@ export default function TaxpayerListScreen({ route, navigation }: ScreenProps<'T
       
       <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: health.server ? appTheme.colors.success : appTheme.colors.danger, marginRight: 8 }} />
-        <Text style={{ color: 'white', fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+        <Text style={{ color: 'white', fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 }}>
           Status Server: {health.server ? 'Terhubung (Online)' : 'Terputus (Offline)'}
         </Text>
       </View>
@@ -145,20 +145,20 @@ export default function TaxpayerListScreen({ route, navigation }: ScreenProps<'T
             </View>
             <View style={{ alignItems: 'flex-end' }}>
               <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: t.bg }}>
-                <Text style={{ color: t.text, fontSize: 10, fontWeight: '700' }}>{wp.paymentStatus === 'LUNAS' ? 'Lunas' : 'Belum Lunas'}</Text>
+                <Text style={{ color: t.text, fontSize: 12, fontWeight: '700' }}>{wp.paymentStatus === 'LUNAS' ? 'Lunas' : 'Belum Lunas'}</Text>
               </View>
               {queuedTaxIds.has(wp.id) && (
-                <Text style={{ color: appTheme.colors.warning, fontSize: 10, fontWeight: '700', marginTop: 4 }}>Menunggu sinkron</Text>
+                <Text style={{ color: appTheme.colors.warning, fontSize: 12, fontWeight: '700', marginTop: 4 }}>Menunggu sinkron</Text>
               )}
             </View>
           </View>
           <View style={{ marginTop: 14, flexDirection: 'row' }}>
             <View style={{ flex: 1, backgroundColor: appTheme.colors.surfaceMuted, borderRadius: 16, padding: 12, marginRight: 8 }}>
-              <Text style={{ color: appTheme.colors.textSoft, fontSize: 10, fontWeight: '600' }}>Wilayah</Text>
+              <Text style={{ color: appTheme.colors.textSoft, fontSize: 12, fontWeight: '600' }}>Wilayah</Text>
               <Text style={{ color: appTheme.colors.text, fontSize: 12, fontWeight: '600', marginTop: 4 }}>Dsn {wp.dusun || '-'} RT {wp.rt || '-'}/{wp.rw || '-'}</Text>
             </View>
             <View style={{ width: 90, backgroundColor: appTheme.colors.primaryLight, borderRadius: 16, padding: 12, alignItems: 'center' }}>
-              <Text style={{ color: appTheme.colors.textSoft, fontSize: 10, fontWeight: '600' }}>Tahun</Text>
+              <Text style={{ color: appTheme.colors.textSoft, fontSize: 12, fontWeight: '600' }}>Tahun</Text>
               <Text style={{ color: appTheme.colors.primary, fontSize: 16, fontWeight: '800', marginTop: 4 }}>{tahun}</Text>
             </View>
           </View>

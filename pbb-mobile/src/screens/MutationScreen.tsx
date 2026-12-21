@@ -87,7 +87,7 @@ export default function MutationScreen({ route, navigation }: ScreenProps<'Mutat
 
   const inputStyle = { backgroundColor: appTheme.colors.surfaceMuted, borderRadius: 16, paddingHorizontal: 18, paddingVertical: 14, fontSize: 14, fontWeight: '600' as const, color: appTheme.colors.text, marginBottom: 12 };
   const cardStyle = { backgroundColor: appTheme.colors.surface, borderRadius: 26, padding: 22, marginBottom: 14, ...appTheme.shadow.card };
-  const labelStyle = { color: appTheme.colors.textMuted, fontSize: 10, fontWeight: '700' as const, letterSpacing: 0.8, textTransform: 'uppercase' as const, marginBottom: 12 };
+  const labelStyle = { color: appTheme.colors.textMuted, fontSize: 12, fontWeight: '700' as const, letterSpacing: 0.8, textTransform: 'uppercase' as const, marginBottom: 12 };
 
   const renderStep1 = () => (
     <View>
@@ -108,10 +108,10 @@ export default function MutationScreen({ route, navigation }: ScreenProps<'Mutat
           </ScalableButton>
         </View>
         {oldData && <View style={{ marginTop: 14, padding: 16, borderRadius: 20, backgroundColor: appTheme.colors.surfaceMuted }}>
-          <View style={{ alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: appTheme.colors.infoSoft, marginBottom: 8 }}><Text style={{ color: appTheme.colors.info, fontSize: 9, fontWeight: '700' }}>TERDETEKSI</Text></View>
-          <Text style={{ color: appTheme.colors.text, fontSize: 14, fontWeight: '700' }}>{oldData.namaWp}</Text><Text style={{ color: appTheme.colors.textSoft, fontSize: 11, fontWeight: '500', marginTop: 2 }}>{oldData.alamat}</Text>
-          <View style={{ flexDirection: 'row', marginTop: 10 }}><View style={{ marginRight: 20 }}><Text style={{ color: appTheme.colors.textSoft, fontSize: 9, fontWeight: '700', textTransform: 'uppercase' }}>Tanah</Text><Text style={{ color: appTheme.colors.success, fontSize: 12, fontWeight: '700' }}>{oldData.luasTanah} m²</Text></View>
-            <View><Text style={{ color: appTheme.colors.textSoft, fontSize: 9, fontWeight: '700', textTransform: 'uppercase' }}>Bangunan</Text><Text style={{ color: appTheme.colors.accent, fontSize: 12, fontWeight: '700' }}>{oldData.luasBangunan} m²</Text></View></View>
+          <View style={{ alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: appTheme.colors.infoSoft, marginBottom: 8 }}><Text style={{ color: appTheme.colors.info, fontSize: 12, fontWeight: '700' }}>TERDETEKSI</Text></View>
+          <Text style={{ color: appTheme.colors.text, fontSize: 14, fontWeight: '700' }}>{oldData.namaWp}</Text><Text style={{ color: appTheme.colors.textSoft, fontSize: 12, fontWeight: '500', marginTop: 2 }}>{oldData.alamat}</Text>
+          <View style={{ flexDirection: 'row', marginTop: 10 }}><View style={{ marginRight: 20 }}><Text style={{ color: appTheme.colors.textSoft, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' }}>Tanah</Text><Text style={{ color: appTheme.colors.success, fontSize: 12, fontWeight: '700' }}>{oldData.luasTanah} m²</Text></View>
+            <View><Text style={{ color: appTheme.colors.textSoft, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' }}>Bangunan</Text><Text style={{ color: appTheme.colors.accent, fontSize: 12, fontWeight: '700' }}>{oldData.luasBangunan} m²</Text></View></View>
         </View>}
       </View>
     </View>
@@ -123,33 +123,33 @@ export default function MutationScreen({ route, navigation }: ScreenProps<'Mutat
         <View style={{ flexDirection: 'row' }}>{(["JUAL_BELI", "HIBAH", "WARIS"] as MutationReason[]).map((r) => (
           <ScalableButton key={r} onPress={() => setDasar(r)} style={{ flex: 1, marginHorizontal: 3 }}>
             <View style={{ paddingVertical: 14, borderRadius: 14, alignItems: 'center', backgroundColor: dasar === r ? appTheme.colors.primary : appTheme.colors.surfaceMuted }}>
-              <Text style={{ fontSize: 10, fontWeight: '700', textTransform: 'uppercase', color: dasar === r ? 'white' : appTheme.colors.textMuted }}>{r.replace('_', ' ')}</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', textTransform: 'uppercase', color: dasar === r ? 'white' : appTheme.colors.textMuted }}>{r.replace('_', ' ')}</Text>
             </View>
           </ScalableButton>
         ))}</View></View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, paddingHorizontal: 4 }}>
         <Text style={labelStyle}>5. Objek Baru</Text>
-        <ScalableButton onPress={handleAddField}><View style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 12, backgroundColor: appTheme.colors.successSoft }}><Text style={{ color: appTheme.colors.success, fontSize: 9, fontWeight: '700', textTransform: 'uppercase' }}>+ Tambah</Text></View></ScalableButton>
+        <ScalableButton onPress={handleAddField}><View style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 12, backgroundColor: appTheme.colors.successSoft }}><Text style={{ color: appTheme.colors.success, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' }}>+ Tambah</Text></View></ScalableButton>
       </View>
       {newDataList.map((item, idx) => (
         <View key={idx} style={cardStyle}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: appTheme.colors.infoSoft }}><Text style={{ color: appTheme.colors.info, fontSize: 9, fontWeight: '700' }}>OBJEK #{idx + 1}</Text></View>
+            <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: appTheme.colors.infoSoft }}><Text style={{ color: appTheme.colors.info, fontSize: 12, fontWeight: '700' }}>OBJEK #{idx + 1}</Text></View>
             {newDataList.length > 1 && <ScalableButton onPress={() => handleRemoveField(idx)}><Ionicons name="trash-outline" size={16} color={appTheme.colors.danger} /></ScalableButton>}
           </View>
           <TextInput style={inputStyle} placeholder="Nama WP Baru" value={item.namaWp} onChangeText={(t) => updateNewData(idx, 'namaWp', t)} placeholderTextColor={appTheme.colors.textSoft} />
           <TextInput style={inputStyle} placeholder="Alamat (kosongkan jika sama)" value={item.alamat} onChangeText={(t) => updateNewData(idx, 'alamat', t)} placeholderTextColor={appTheme.colors.textSoft} />
           <View style={{ flexDirection: 'row' }}>
-            <View style={{ flex: 1, marginRight: 6 }}><Text style={{ color: appTheme.colors.textSoft, fontSize: 9, fontWeight: '700', textTransform: 'uppercase', marginBottom: 6 }}>Tanah (m²)</Text><TextInput style={inputStyle} keyboardType="numeric" value={item.luasTanah.toString()} onChangeText={(t) => updateNewData(idx, 'luasTanah', Number(t))} /></View>
-            <View style={{ flex: 1, marginLeft: 6 }}><Text style={{ color: appTheme.colors.textSoft, fontSize: 9, fontWeight: '700', textTransform: 'uppercase', marginBottom: 6 }}>Bangunan (m²)</Text><TextInput style={inputStyle} keyboardType="numeric" value={item.luasBangunan.toString()} onChangeText={(t) => updateNewData(idx, 'luasBangunan', Number(t))} /></View>
+            <View style={{ flex: 1, marginRight: 6 }}><Text style={{ color: appTheme.colors.textSoft, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', marginBottom: 6 }}>Tanah (m²)</Text><TextInput style={inputStyle} keyboardType="numeric" value={item.luasTanah.toString()} onChangeText={(t) => updateNewData(idx, 'luasTanah', Number(t))} /></View>
+            <View style={{ flex: 1, marginLeft: 6 }}><Text style={{ color: appTheme.colors.textSoft, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', marginBottom: 6 }}>Bangunan (m²)</Text><TextInput style={inputStyle} keyboardType="numeric" value={item.luasBangunan.toString()} onChangeText={(t) => updateNewData(idx, 'luasBangunan', Number(t))} /></View>
           </View>
         </View>
       ))}
       <View style={{ backgroundColor: totalLuasTanahBaru > (oldData?.luasTanah || 0) ? appTheme.colors.dangerSoft : appTheme.colors.surface, borderRadius: 26, padding: 20, ...appTheme.shadow.soft }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <View><Text style={{ color: appTheme.colors.textSoft, fontSize: 9, fontWeight: '700', textTransform: 'uppercase' }}>Total Input</Text><Text style={{ color: totalLuasTanahBaru > (oldData?.luasTanah || 0) ? appTheme.colors.danger : appTheme.colors.text, fontSize: 24, fontWeight: '800' }}>{totalLuasTanahBaru} m²</Text></View>
-          <View style={{ alignItems: 'flex-end' }}><Text style={{ color: appTheme.colors.textSoft, fontSize: 9, fontWeight: '700', textTransform: 'uppercase' }}>Limit: {oldData?.luasTanah || 0} m²</Text>
-            <Text style={{ color: totalLuasTanahBaru > (oldData?.luasTanah || 0) ? appTheme.colors.danger : appTheme.colors.success, fontSize: 11, fontWeight: '600', marginTop: 4 }}>{totalLuasTanahBaru > (oldData?.luasTanah || 0) ? "⚠️ Melebihi" : `Sisa: ${(oldData?.luasTanah || 0) - totalLuasTanahBaru} m²`}</Text></View>
+          <View><Text style={{ color: appTheme.colors.textSoft, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' }}>Total Input</Text><Text style={{ color: totalLuasTanahBaru > (oldData?.luasTanah || 0) ? appTheme.colors.danger : appTheme.colors.text, fontSize: 24, fontWeight: '800' }}>{totalLuasTanahBaru} m²</Text></View>
+          <View style={{ alignItems: 'flex-end' }}><Text style={{ color: appTheme.colors.textSoft, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' }}>Limit: {oldData?.luasTanah || 0} m²</Text>
+            <Text style={{ color: totalLuasTanahBaru > (oldData?.luasTanah || 0) ? appTheme.colors.danger : appTheme.colors.success, fontSize: 12, fontWeight: '600', marginTop: 4 }}>{totalLuasTanahBaru > (oldData?.luasTanah || 0) ? "⚠️ Melebihi" : `Sisa: ${(oldData?.luasTanah || 0) - totalLuasTanahBaru} m²`}</Text></View>
         </View>
       </View>
     </View>
@@ -177,7 +177,7 @@ export default function MutationScreen({ route, navigation }: ScreenProps<'Mutat
         </View>
       </ScalableButton>
       <View style={{ backgroundColor: appTheme.colors.accentSoft, padding: 16, borderRadius: 18 }}>
-        <Text style={{ color: appTheme.colors.accent, fontSize: 11, fontWeight: '600', lineHeight: 18, fontStyle: 'italic' }}>💡 Format DOCX sesuai standar BAPENDA. Gunakan Word untuk edit lanjutan.</Text>
+        <Text style={{ color: appTheme.colors.accent, fontSize: 12, fontWeight: '600', lineHeight: 18, fontStyle: 'italic' }}>💡 Format DOCX sesuai standar BAPENDA. Gunakan Word untuk edit lanjutan.</Text>
       </View>
     </View>
   );
@@ -195,7 +195,7 @@ export default function MutationScreen({ route, navigation }: ScreenProps<'Mutat
           </ScalableButton>
           <View style={{ alignItems: 'center' }}>
             <Text style={{ color: appTheme.colors.text, fontSize: 17, fontWeight: '700' }}>{step === 3 ? "Selesai" : "Mutasi PBB"}</Text>
-            <Text style={{ color: appTheme.colors.primary, fontSize: 10, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1 }}>Step {step}/3</Text>
+            <Text style={{ color: appTheme.colors.primary, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1 }}>Step {step}/3</Text>
           </View>
           <View style={{ width: 44 }} />
         </View>

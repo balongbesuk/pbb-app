@@ -26,12 +26,12 @@ Token login petugas disimpan di **SecureStore** (Keystore terenkripsi), bukan pe
 
 ## 📴 Antrean Offline Petugas
 
-Perubahan status pembayaran (Tandai Lunas, batalkan, sengketa, tidak terbit) selalu disimpan dulu ke antrean di HP (`@offline_payment_queue_v1`, AsyncStorage), lalu dicoba sinkron saat itu juga. Saat offline perubahan tetap tersimpan dan tampil sebagai banner/badge "Menunggu sinkron"; sinkron berjalan otomatis saat aplikasi dibuka/kembali ke depan, daftar WP difokuskan/di-refresh, atau tombol sinkron ditekan. Tidak ada dependensi baru (tanpa NetInfo/background task): bila aplikasi tertutup total, antrean terkirim pada pembukaan berikutnya.
+Perubahan status pembayaran (Tandai Lunas, batalkan, sengketa, tidak terbit) selalu disimpan dulu ke antrean di HP (`@offline_payment_queue_v1`, AsyncStorage), lalu dicoba sinkron saat itu juga. Saat offline perubahan tetap tersimpan dan tampil sebagai banner/badge "Menunggu sinkron"; sinkron berjalan otomatis saat aplikasi dibuka/kembali ke depan, daftar WP difokuskan/di-refresh, tombol sinkron ditekan, dan **berkala selama aplikasi di depan** (15 detik naik sampai 2 menit) sehingga sinyal yang kembali langsung mengirim antrean sendiri. Indikator antrean selalu tampil di dashboard petugas. Sengaja tanpa NetInfo/background task (library native = build APK ulang, mengorbankan OTA): bila aplikasi tertutup total, antrean terkirim pada pembukaan berikutnya.
 
 Keamanan sinkron di server (`POST /api/mobile/officer/taxpayers/status`):
 
 - Setiap operasi membawa `clientOpId` unik — kirim ulang setelah respons hilang tidak menerapkan perubahan atau notifikasi dua kali.
-- Operasi membawa basis keadaan data (`baseStatus`/`baseUpdatedAt`). Bila data server sudah berubah sejak petugas melihatnya (petugas lain, admin web, sinkron Bapenda) dan status tujuan belum tercapai, server menolak `409 SYNC_CONFLICT`; antrean tidak menimpa data baru dan petugas memutuskan **Kirim paksa** atau **Buang antrean** dari banner di detail WP.
+- Operasi membawa basis keadaan data (`baseStatus`/`baseUpdatedAt`). Bila data server sudah berubah sejak petugas melihatnya (petugas lain, admin web, sinkron Bapenda) dan status tujuan belum tercapai, server menolak `409 SYNC_CONFLICT`; antrean tidak menimpa data baru dan petugas memutuskan **Tetap pakai perubahan saya** atau **Terima data server** dari banner di detail WP.
 - Antrean hanya terkirim ke server dan akun petugas yang membuatnya; sesi login berakhir tidak membuang antrean.
 
 Batas: APK harus dibangun ulang (EAS/lokal) dan diuji di HP fisik sebelum fitur ini sampai ke petugas; server harus menjalankan migrasi/`db push` untuk tabel `MobileSyncOperation` terlebih dahulu atau bersamaan.
@@ -56,6 +56,10 @@ npm run update:production -- --message "perbaiki label tombol lunas"
 ```
 
 Petugas membuka aplikasi (perlu internet), pembaruan terunduh otomatis, lalu muncul tawaran restart. Update hanya sampai ke APK dengan `runtimeVersion` yang sama — karena policy `appVersion`, artinya versi di `app.json` harus sama dengan APK terpasang.
+
+### Disiplin OTA
+
+Kirim ke channel **preview** dulu, uji di satu HP petugas, baru **production**. Versi + kanal yang sedang jalan tampil di bawah dashboard petugas — sebutkan itu saat melapor masalah. Perubahan JS/tampilan tidak menaikkan `version` app.json; version hanya naik bersama build native.
 
 ### Aturan versi
 

@@ -37,13 +37,13 @@ export default function BillingHistoryScreen({ route, navigation }: ScreenProps<
         </View>
         <View style={{ flex: 1, backgroundColor: appTheme.colors.surface, borderRadius: 22, padding: 16, ...appTheme.shadow.soft }}>
           <View style={{ alignSelf: 'flex-start', marginBottom: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: isUnpaid ? appTheme.colors.dangerSoft : appTheme.colors.successSoft }}>
-            <Text style={{ color: isUnpaid ? appTheme.colors.danger : appTheme.colors.success, fontSize: 10, fontWeight: '700' }}>{isUnpaid ? 'PERUBAHAN' : 'SETORAN'}</Text>
+            <Text style={{ color: isUnpaid ? appTheme.colors.danger : appTheme.colors.success, fontSize: 12, fontWeight: '700' }}>{isUnpaid ? 'PERUBAHAN' : 'SETORAN'}</Text>
           </View>
           <Text style={{ color: appTheme.colors.text, fontSize: 14, fontWeight: '600', lineHeight: 20 }}>{log.details}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
-            <Ionicons name="calendar-outline" size={11} color={appTheme.colors.textSoft} /><Text style={{ color: appTheme.colors.textSoft, fontSize: 11, fontWeight: '500', marginLeft: 4 }}>{date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
+            <Ionicons name="calendar-outline" size={11} color={appTheme.colors.textSoft} /><Text style={{ color: appTheme.colors.textSoft, fontSize: 12, fontWeight: '500', marginLeft: 4 }}>{date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
             <Text style={{ color: appTheme.colors.textSoft, marginHorizontal: 6 }}>•</Text>
-            <Ionicons name="time-outline" size={11} color={appTheme.colors.textSoft} /><Text style={{ color: appTheme.colors.textSoft, fontSize: 11, fontWeight: '500', marginLeft: 4 }}>{date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</Text>
+            <Ionicons name="time-outline" size={11} color={appTheme.colors.textSoft} /><Text style={{ color: appTheme.colors.textSoft, fontSize: 12, fontWeight: '500', marginLeft: 4 }}>{date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</Text>
           </View>
         </View>
       </View>

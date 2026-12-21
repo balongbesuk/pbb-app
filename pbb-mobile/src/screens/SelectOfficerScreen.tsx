@@ -42,7 +42,7 @@ export default function SelectOfficerScreen({ route, navigation }: ScreenProps<'
     <View style={{ flex: 1, backgroundColor: appTheme.colors.bg }}>
       <AppScreenHeader title="Pilih petugas" subtitle="Alokasi WP" onBack={() => navigation.goBack()}>
         <View style={{ backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 18, padding: 14, marginTop: 10 }}>
-          <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 11, fontWeight: '600' }}>Data dipindahkan</Text>
+          <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 12, fontWeight: '600' }}>Data dipindahkan</Text>
           <Text style={{ color: 'white', fontSize: 15, fontWeight: '700', marginTop: 3 }}>{taxName}</Text>
         </View>
         <View style={{ marginTop: 14, backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 18, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 }}>

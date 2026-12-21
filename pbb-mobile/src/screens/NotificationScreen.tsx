@@ -42,7 +42,7 @@ export default function NotificationScreen({ route, navigation }: ScreenProps<'N
     return (
       <View style={{ marginHorizontal: 24, marginBottom: 12 }}>
         <View style={{ backgroundColor: appTheme.colors.surface, borderRadius: 24, padding: 18, ...appTheme.shadow.card, borderLeftWidth: isReq && !n.isRead ? 3 : 0, borderLeftColor: appTheme.colors.info }}>
-          {isReq && !n.isRead && <View style={{ alignSelf: 'flex-start', marginBottom: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: appTheme.colors.infoSoft }}><Text style={{ color: appTheme.colors.info, fontSize: 10, fontWeight: '700' }}>PERLU RESPONS</Text></View>}
+          {isReq && !n.isRead && <View style={{ alignSelf: 'flex-start', marginBottom: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: appTheme.colors.infoSoft }}><Text style={{ color: appTheme.colors.info, fontSize: 12, fontWeight: '700' }}>PERLU RESPONS</Text></View>}
           <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
             <View style={{ width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: ic.bg }}><Ionicons name={ic.name as any} size={22} color={ic.color} /></View>
             <View style={{ flex: 1, marginLeft: 14 }}>
@@ -51,7 +51,7 @@ export default function NotificationScreen({ route, navigation }: ScreenProps<'N
                 {!n.isRead && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: appTheme.colors.primary, marginTop: 5 }} />}
               </View>
               <Text style={{ color: appTheme.colors.textMuted, fontSize: 13, fontWeight: '500', lineHeight: 19, marginTop: 5 }}>{n.message}</Text>
-              <Text style={{ color: appTheme.colors.textSoft, fontSize: 11, fontWeight: '500', marginTop: 8 }}>{date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })} • {date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</Text>
+              <Text style={{ color: appTheme.colors.textSoft, fontSize: 12, fontWeight: '500', marginTop: 8 }}>{date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })} • {date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</Text>
             </View>
           </View>
           {isReq && !n.isRead && (

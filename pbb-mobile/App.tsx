@@ -30,7 +30,7 @@ import { usePushNotifications } from './src/utils/usePushNotifications';
 import { useOtaUpdates } from './src/utils/useOtaUpdates';
 
 import { navigationRef } from './src/utils/navigationRef';
-import { syncOfflineQueue } from './src/utils/offline-queue';
+import { startAutoSync, syncOfflineQueue } from './src/utils/offline-queue';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -54,10 +54,13 @@ export default function App() {
       if (serverUrl) syncOfflineQueue(serverUrl).catch(() => {});
     };
     trySync();
+    // Sinyal kembali saat aplikasi di depan: antrean terkirim sendiri
+    // (coba berkala JS, tanpa modul native agar tetap bisa OTA).
+    const stopAutoSync = startAutoSync(() => AsyncStorage.getItem('serverUrl'));
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') trySync();
     });
-    return () => subscription.remove();
+    return () => { subscription.remove(); stopAutoSync(); };
   }, []);
 
   const loadInitialSession = async () => {
