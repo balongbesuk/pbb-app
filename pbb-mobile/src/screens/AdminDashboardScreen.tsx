@@ -19,6 +19,8 @@ import { AppSkeletonCard } from '../components/AppSkeletonCard';
 import { useServerHealth } from '../utils/hooks';
 import { appTheme } from '../theme/app-theme';
 import { usePushNotifications } from '../utils/usePushNotifications';
+import { deleteAuthToken } from '../utils/auth-token';
+import { clearRegionCache } from '../utils/region-cache';
 
 export default function AdminDashboardScreen({ route, navigation }: ScreenProps<'AdminDashboard'>) {
   const { serverUrl, user, villageName } = route.params;
@@ -70,7 +72,7 @@ export default function AdminDashboardScreen({ route, navigation }: ScreenProps<
 
   const handleLogout = async () => {
     setLogoutModalVisible(false);
-    try { await AsyncStorage.removeItem('@admin_magic_token'); await AsyncStorage.removeItem('@auth_user');
+    try { await deleteAuthToken(); await clearRegionCache(); await AsyncStorage.removeItem('@auth_user');
       navigation.replace('Dashboard', { serverUrl, villageName, stats: { totalSppt: dashboardData?.stats?.totalWp || 0, lunasSppt: dashboardData?.stats?.wpLunas || 0 } });
     } catch (e) { navigation.replace('Dashboard', { serverUrl, villageName }); }
   };

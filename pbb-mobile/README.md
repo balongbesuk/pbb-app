@@ -1,4 +1,4 @@
-# PBB Mobile v10.6.1 — Panduan Build APK, OTA & Development
+# PBB Mobile v10.6.0 — Panduan Build APK & Development
 <img width="100%" alt="PBB Mobile Banner" src="https://github.com/user-attachments/assets/1cc7b3c6-030e-49c1-a388-33af515376bc" />
 
 
@@ -6,16 +6,21 @@ Dokumen ini berisi panduan teknis untuk melakukan build aplikasi **PBB Mobile** 
 
 ---
 
-## 🌟 Sorotan v10.6.x
+## 🌟 Sorotan Fitur Baru v2.1
+- **Dukungan Deep-Linking Notifikasi**: Mengetuk *push notification* otomatis mengarahkan petugas langsung menuju halaman rincian detail Wajib Pajak bersangkutan secara instan.
+- **Ketahanan Startup Simulator (Anti-Crash)**: Logika pendaftaran token perangkat dibalut *nested try-catch* yang menjamin kestabilan aplikasi agar tidak mengalami *crash* saat dijalankan di emulator Android / perangkat tanpa Google Play Services terpasang.
+- **Pengesampingan Doze Mode & Shared Gateway**: Penyelarasan notifikasi prioritas tinggi (`priority: 'high'`) agar tetap berbunyi saat HP tertidur dalam mode Doze, serta toleransi pendelegasian push via gerbang bersama (*shared gateway*) untuk arsitektur server desa mandiri (*self-hosted*).
+- **Sinkronisasi Tagihan Bapenda Otomatis**: Mengecek tagihan ke Bapenda pusat langsung dari aplikasi.
+- **Keamanan Peta GIS NOP PIN**: Sistem proteksi warga yang memblokir NOP dengan PIN 4-digit untuk menghindari pencurian privasi.
+- **Data Wajib Pajak Presisi**: Dilengkapi saringan (filter) pintar untuk mendeteksi status "Belum Lunas" dengan satu tombol.
 
-- **Antrean Offline Petugas (v10.6.0)**: perubahan status pembayaran tersimpan di HP saat offline dan sinkron otomatis saat online; konflik dengan data server baru (mis. LUNAS Bapenda) tidak ditimpa diam-diam — petugas memutuskan kirim paksa/buang. Detail di bagian "Antrean Offline Petugas".
-- **Pembaruan OTA (v10.6.0)**: perubahan tampilan/logika dikirim lewat EAS Update, tanpa build APK ulang. Detail di bagian "Pembaruan OTA".
-- **Optimasi (v10.6.1, versionCode 107)**: gambar latar dashboard diperkecil (7,2 MB → 383 KB), dependensi mati dibuang (lock 1011 → 958 paket), generator DOCX + `expo-print` dimuat saat tombol ekspor ditekan, render daftar distabilkan, cek kesehatan server di-cache 30 detik. Target web Expo tidak lagi didukung — aplikasi petugas Android saja.
-- **Deep-Linking Notifikasi**: mengetuk *push notification* langsung membuka detail Wajib Pajak terkait; notifikasi prioritas tinggi agar tetap berbunyi saat HP Doze.
-- **Sinkronisasi Bapenda**: cek tagihan ke Bapenda langsung dari aplikasi; bila Bapenda menyatakan lunas, data desa otomatis LUNAS.
-- **Filter Data WP**: saringan status "Belum Lunas" satu tombol dan pencarian cepat ribuan data.
+---
 
-> ⚠️ Sebelum build APK dari clone GitHub, pastikan `assets/village-bg.png` sudah versi kecil (~383 KB). Bila masih ~7,2 MB, ganti dulu dengan file hasil optimasi agar APK tidak membawa gambar besar.
+## 📥 Data Wilayah Offline + Token Aman (v10.6.2)
+
+Daftar wajib pajak diunduh utuh ke HP petugas (tombol **Unduh data wilayah** di daftar WP, juga otomatis saat daftar dibuka/di-refresh bila ada sinyal). Sesudah itu daftar, pencarian, detail, dan tandai lunas berjalan tanpa sinyal; perubahan status masuk antrean offline dan terkirim saat koneksi kembali. Header daftar menunjukkan stempel umur data ("Data wilayah per 07.12 • N WP tersimpan di HP"). Cache terikat server+petugas+tahun dan terhapus saat logout/login petugas lain.
+
+Token login petugas disimpan di **SecureStore** (Keystore terenkripsi), bukan penyimpanan biasa; token dari APK lama dipindah otomatis sekali. Karena `expo-secure-store` library native, versi ini wajib build APK sekali (v10.6.2, versionCode 108); update JS berikutnya kembali lewat OTA.
 
 ---
 
@@ -39,7 +44,7 @@ Perubahan JavaScript/tampilan/logika bisa dikirim lewat internet (EAS Update), p
 
 ### Syarat awal (sekali saja)
 
-APK yang terpasang di HP petugas harus sudah dibangun **dengan** konfigurasi ini dan channel `production`. APK lama sebelum OTA tidak bisa menerima update — build + instal APK terbaru sekali (v10.6.1, `versionCode` 107, profil `production`; sekalian membawa antrean offline + optimasi dependensi native), setelah itu perubahan JS cukup lewat OTA.
+APK yang terpasang di HP petugas harus sudah dibangun **dengan** konfigurasi ini dan channel `production`. APK lama sebelum OTA tidak bisa menerima update — build + instal APK v10.6.0 sekali (profil `production`), setelah itu perubahan JS cukup lewat OTA.
 
 ### Cara kirim update
 
@@ -137,15 +142,9 @@ Untuk menjalankan aplikasi dalam mode pengembangan:
 ```bash
 npx expo start
 ```
-Kemudian tekan `a` untuk membuka di emulator Android. Target web tidak didukung (dependensi web sudah dibuang pada optimasi v10.6.1).
-
-Cek tipe sebelum kirim OTA/build:
-
-```bash
-npm run typecheck
-```
+Kemudian tekan `a` untuk membuka di emulator Android atau scan QR code dengan aplikasi **Expo Go**.
 
 ---
 
-*Terakhir diperbarui: Desember 2026*
-*Dibuat untuk ekosistem PBB App v10.6.2 & PBB Mobile v10.6.1 (versionCode 107)*
+*Terakhir diperbarui: November 2026*
+*Dibuat untuk ekosistem PBB App & PBB Mobile v10.5.0*
