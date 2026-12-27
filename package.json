@@ -96,7 +96,7 @@
     "postcss": "^8.5.10",
     "prettier": "^3.9.10",
     "prettier-plugin-tailwindcss": "^0.8.1",
-    "prisma": "^7.10.1",
+    "prisma": "^8.0.1",
     "puppeteer": "^25.16.0",
     "tailwindcss": "^4",
     "ts-node": "^10.9.2",
