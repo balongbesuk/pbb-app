@@ -12,6 +12,11 @@ import {
   type BapendaRunRecord,
 } from "@/lib/bapenda-health";
 import { compareBapendaIdentity } from "@/lib/bapenda-identity";
+import {
+  SELISIH_ACTION,
+  isDuplicateSelisih,
+  parseSelisihDetails,
+} from "@/lib/bapenda-selisih";
 
 const PUBLIC_BAPENDA_RATE_LIMIT = {
   limit: 10,
@@ -332,6 +337,64 @@ export async function syncBapendaStatus({
     }
   }
 
+  // Laporan selisih ketetapan (saran 4): ketetapan Bapenda dicocokkan
+  // dengan ketetapan lokal data yang belum lunas, apa pun hasil sinkron
+  // (lunas/belum/sebagian) — data DHKP yang salah input ketahuan sebelum
+  // penagihan. Selisih dicatat terstruktur untuk halaman admin
+  // /selisih-ketetapan; ketetapan lokal TIDAK diubah otomatis, admin
+  // yang memutuskan samakan/abaikan. Selisih persis sama tidak dicatat
+  // ulang, termasuk yang sudah diabaikan.
+  const ketetapanLokal = unpaidRecords.reduce(
+    (sum: number, record: { ketetapan: number }) => sum + record.ketetapan,
+    0
+  );
+  const ketetapanSelisih =
+    parsed.rowFound &&
+    parsed.nopMatches &&
+    parsed.ketetapanBapenda !== null &&
+    parsed.ketetapanBapenda !== ketetapanLokal
+      ? parsed.ketetapanBapenda - ketetapanLokal
+      : 0;
+  if (ketetapanSelisih !== 0 && parsed.ketetapanBapenda !== null) {
+    try {
+      const existingLogs = await prisma.auditLog.findMany({
+        where: { action: SELISIH_ACTION, details: { contains: cleanNop } },
+        orderBy: { createdAt: "desc" },
+        take: 50,
+        select: { id: true, details: true, createdAt: true },
+      });
+      const existing = existingLogs
+        .map((log) => parseSelisihDetails(log.id, log.details, log.createdAt))
+        .filter((entry) => entry !== null);
+      const candidate = {
+        nop: cleanNop,
+        tahun,
+        ketetapanBapenda: parsed.ketetapanBapenda,
+        ketetapanLokal,
+      };
+      if (!isDuplicateSelisih(existing, candidate)) {
+        await prisma.auditLog.create({
+          data: {
+            action: SELISIH_ACTION,
+            entity: "TaxData",
+            entityId: unpaidRecords[0] ? String(unpaidRecords[0].id) : null,
+            details: JSON.stringify({
+              ...candidate,
+              namaWp: taxRecords[0]?.namaWp ?? "",
+              selisih: ketetapanSelisih,
+              recordIds: unpaidRecords.map((record) => record.id),
+            }),
+          },
+        });
+        await notifyAdmins(
+          "Selisih Ketetapan Bapenda",
+          `NOP ${cleanNop} tahun ${tahun}: ketetapan Bapenda Rp${parsed.ketetapanBapenda.toLocaleString("id-ID")} vs lokal Rp${ketetapanLokal.toLocaleString("id-ID")}. Periksa di menu Selisih Ketetapan.`
+        );
+      }
+    } catch (err) {
+      console.error("Gagal mencatat selisih ketetapan Bapenda:", err);
+    }
+  }
 
   if (parsed.isPaid) {
     const parsedTgl = parsed.paymentDate ?? new Date();
@@ -344,14 +407,6 @@ export async function syncBapendaStatus({
       unpaidRecords.length === 1 && parsed.bayarTotal !== null && parsed.bayarTotal > 0
         ? parsed.bayarTotal
         : record.ketetapan;
-
-    // Cocokkan ketetapan Bapenda dengan ketetapan lokal. Selisih dicatat
-    // di audit untuk ditindaklanjuti admin, tidak diam-diam ditimpa.
-    const ketetapanLokal = unpaidRecords.reduce((sum: number, record: { ketetapan: number }) => sum + record.ketetapan, 0);
-    const ketetapanSelisih =
-      parsed.ketetapanBapenda !== null && parsed.ketetapanBapenda !== ketetapanLokal
-        ? parsed.ketetapanBapenda - ketetapanLokal
-        : 0;
 
     await prisma.$transaction(async (tx) => {
       for (const record of unpaidRecords) {

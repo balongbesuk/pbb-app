@@ -99,6 +99,20 @@ function getActionLabel(action: string, details?: string | null) {
       classes:
         "bg-indigo-50 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800",
     },
+    BAPENDA_KETETAPAN_SELISIH: {
+      label: "Selisih Ketetapan",
+      color: "amber",
+      icon: <Activity className="h-3.5 w-3.5" />,
+      classes:
+        "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800",
+    },
+    BAPENDA_SELISIH_RESOLUSI: {
+      label: "Keputusan Selisih",
+      color: "emerald",
+      icon: <CheckCircle2 className="h-3.5 w-3.5" />,
+      classes:
+        "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
+    },
     UPDATE_AVATAR: {
       label: "Foto Profil",
       color: "teal",
@@ -221,6 +235,8 @@ export default async function AuditLogPage({
     { value: "UPDATE_USER", label: "Ubah User" },
     { value: "DELETE_USER", label: "Hapus User" },
     { value: "UPDATE_PROFILE", label: "Update Profil" },
+    { value: "BAPENDA_KETETAPAN_SELISIH", label: "Selisih Ketetapan Bapenda" },
+    { value: "BAPENDA_SELISIH_RESOLUSI", label: "Keputusan Selisih Ketetapan" },
   ];
 
   const hasFilters = query || filterAction !== "all" || filterUser !== "all" || startDate || endDate;

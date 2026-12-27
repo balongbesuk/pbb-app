@@ -19,6 +19,7 @@ import {
   Archive,
   MapPin,
   BarChart3,
+  Scale,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
@@ -59,6 +60,7 @@ const menuItems = [
   { icon: History, label: "Riwayat Penagihan", href: "/riwayat", allowedRoles: ["PENARIK"] },
   { icon: Settings, label: "Pengaturan", href: "/settings", allowedRoles: ["ADMIN"] },
   { icon: Globe, label: "Portal Warga", href: "/", allowedRoles: ["ADMIN", "PENGGUNA"] },
+  { icon: Scale, label: "Selisih Ketetapan", href: "/selisih-ketetapan", allowedRoles: ["ADMIN"] },
   { icon: Activity, label: "Log Aktivitas", href: "/log-aktivitas", allowedRoles: ["ADMIN"] },
 ];
 

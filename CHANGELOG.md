@@ -1,5 +1,12 @@
 # Changelog
 
+## v10.6.10 - 2026-12-27: Laporan selisih ketetapan Bapenda (server)
+
+- **Temuan tercatat terstruktur**: setiap sinkron Bapenda (lunas/belum lunas/sebagian) yang menemukan ketetapan Bapenda berbeda dari ketetapan lokal mencatat audit `BAPENDA_KETETAPAN_SELISIH` (NOP, tahun, nama WP, kedua nominal, selisih) + notifikasi admin. Selisih persis sama tidak dicatat ulang — termasuk yang sudah diabaikan — agar tidak spam; nominal berubah menjadi temuan baru. Ketetapan lokal tetap TIDAK diubah otomatis.
+- **Halaman admin Selisih Ketetapan** (`/selisih-ketetapan`, menu sidebar khusus ADMIN): daftar NOP menunggu keputusan, terbaru per NOP+tahun, dengan ketetapan lokal vs Bapenda, selisih, status, dan tanggal ditemukan.
+- **Tombol Samakan ke Bapenda / Abaikan**: samakan mengubah ketetapan lokal (+ sisa tagihan mengikuti konvensi LUNAS = 0) hanya bila data lokal tunggal dan belum berubah sejak temuan dicatat — data ganda per NOP+tahun atau temuan basi ditolak dengan alasan jelas, periksa manual. Abaikan menutup temuan tanpa mengubah data. Keputusan dicatat audit `BAPENDA_SELISIH_RESOLUSI` atas nama admin.
+- Tanpa skema/tabel baru (memakai audit log); bentuk respons endpoint sinkron dan endpoint petugas/APK tidak berubah; PIN turunan NOP, pencarian via nama, tagihan 0 = lunas, dan tukar pajak antar penarik tetap.
+
 ## v10.6.9 - 2026-12-27: Kesehatan sinkron Bapenda + tanda beda nama/alamat (server)
 
 - **Catatan hasil tiap run sinkron**: setiap sinkron Bapenda dicatat di audit log (`BAPENDA_SYNC_RUN`: lunas/belum lunas/sebagian/tidak ditemukan/gagal koneksi/gagal HTTP/layout berubah/diblokir breaker) tanpa skema baru.
