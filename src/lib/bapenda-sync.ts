@@ -1,10 +1,10 @@
-import * as cheerio from "cheerio";
 import { prisma } from "@/lib/prisma";
 import { formatDottedNop } from "@/lib/utils";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { notifyUser, notifyNopSubscribers } from "@/lib/push-notification";
 import axios from "axios";
 import { buildPaymentLedgerEntry, recordPaymentLedger } from "@/lib/payment-ledger";
+import { parseBapendaHtml } from "@/lib/bapenda-parse";
 
 const PUBLIC_BAPENDA_RATE_LIMIT = {
   limit: 10,
@@ -15,45 +15,6 @@ export type BapendaSyncResponse =
   | { status: 200; body: { success: true; isPaid: true; message: string; date?: string } }
   | { status: 200; body: { success: true; isPaid: false; message: string } }
   | { status: 400 | 403 | 404 | 429 | 502 | 500; body: { error: string } };
-
-function parseBapendaDate(dateStr: string) {
-  try {
-    const parts = dateStr.split("-");
-    if (parts.length === 3) {
-      const day = parseInt(parts[0]);
-      const monthStr = parts[1].toUpperCase();
-      let year = parts[2];
-
-      if (year.length === 2) year = "20" + year;
-
-      const months: Record<string, number> = {
-        JAN: 0,
-        FEB: 1,
-        MAR: 2,
-        APR: 3,
-        MEI: 4,
-        JUN: 5,
-        JUL: 6,
-        AGT: 7,
-        SEP: 8,
-        OKT: 9,
-        NOV: 10,
-        DES: 11,
-      };
-
-      let month = parseInt(monthStr) - 1;
-      if (isNaN(month)) {
-        month = months[monthStr] !== undefined ? months[monthStr] : 0;
-      }
-
-      return new Date(parseInt(year), month, day);
-    }
-  } catch {
-    return new Date();
-  }
-
-  return new Date();
-}
 
 export function buildJombangBapendaUrl(cleanNop: string) {
   const p1 = cleanNop.substring(0, 2);
@@ -199,36 +160,44 @@ export async function syncBapendaStatus({
       body: { error: errorMessage },
     };
   }
-  const $ = cheerio.load(htmlText);
+  const parsed = parseBapendaHtml(htmlText, cleanNop, tahun);
+  const paymentDateStr = parsed.paymentDate ? parsed.paymentDateStr : "";
 
-  let isLunas = false;
-  let paymentDateStr = "";
+  // Baris tahun ada tetapi NOP kepala halaman tidak cocok: halaman itu
+  // bukan milik NOP yang diminta (atau layout Bapenda berubah). Jangan
+  // melunaskan siapa pun; gagal keras supaya ketahuan, bukan diam-diam.
+  if (parsed.rowFound && !parsed.nopMatches) {
+    console.error(
+      `[Bapenda Sync] NOP kepala halaman tidak cocok untuk NOP ${cleanNop} tahun ${tahun}; sinkron dibatalkan.`
+    );
+    return {
+      status: 502,
+      body: {
+        error:
+          "Data Bapenda tidak cocok dengan NOP yang dicek. Sinkronisasi dibatalkan demi keamanan, coba lagi nanti atau hubungi petugas.",
+      },
+    };
+  }
 
-  $("tr").each((_i, el) => {
-    const tds = $(el).find("td");
-    if (tds.length >= 10) {
-      const yearStr = $(tds[0]).text().trim();
-      if (yearStr === tahun.toString()) {
-        const tagihanTotal = $(tds[4]).text().trim().replace(/\./g, "").replace(/,/g, ".");
-        const tglBayar = $(tds[9]).text().trim();
+  if (parsed.isPaid) {
+    const parsedTgl = parsed.paymentDate ?? new Date();
 
-        const numTagihanTotal = parseFloat(tagihanTotal) || 0;
+    // Catat bayar total dari Bapenda (termasuk denda) bila terbaca;
+    // bila selnya kosong/0, jatuh ke ketetapan lokal seperti sebelumnya.
+    // Bayar total hanya dipakai utuh untuk satu data; data ganda per
+    // NOP+tahun tetap memakai ketetapan masing-masing agar tidak dobel.
+    const pembayaranUntuk = (record: (typeof unpaidRecords)[number]) =>
+      unpaidRecords.length === 1 && parsed.bayarTotal !== null && parsed.bayarTotal > 0
+        ? parsed.bayarTotal
+        : record.ketetapan;
 
-        if (
-          numTagihanTotal <= 0 ||
-          (tglBayar && tglBayar.length >= 8 && tglBayar !== "-")
-        ) {
-          isLunas = true;
-          if (tglBayar && tglBayar !== "-") {
-            paymentDateStr = tglBayar;
-          }
-        }
-      }
-    }
-  });
-
-  if (isLunas) {
-    const parsedTgl = paymentDateStr ? parseBapendaDate(paymentDateStr) : new Date();
+    // Cocokkan ketetapan Bapenda dengan ketetapan lokal. Selisih dicatat
+    // di audit untuk ditindaklanjuti admin, tidak diam-diam ditimpa.
+    const ketetapanLokal = unpaidRecords.reduce((sum: number, record: { ketetapan: number }) => sum + record.ketetapan, 0);
+    const ketetapanSelisih =
+      parsed.ketetapanBapenda !== null && parsed.ketetapanBapenda !== ketetapanLokal
+        ? parsed.ketetapanBapenda - ketetapanLokal
+        : 0;
 
     await prisma.$transaction(async (tx) => {
       for (const record of unpaidRecords) {
@@ -236,7 +205,7 @@ export async function syncBapendaStatus({
           where: { id: record.id },
           data: {
             paymentStatus: "LUNAS",
-            pembayaran: record.ketetapan,
+            pembayaran: pembayaranUntuk(record),
             sisaTagihan: 0,
             tanggalBayar: parsedTgl,
             tempatBayar: "Bapenda (Auto-Sync)",
@@ -253,7 +222,7 @@ export async function syncBapendaStatus({
               ...record,
               tahun,
               paymentStatus: "LUNAS",
-              pembayaran: record.ketetapan,
+              pembayaran: pembayaranUntuk(record),
               sisaTagihan: 0,
               tanggalBayar: parsedTgl,
               tempatBayar: "Bapenda (Auto-Sync)",
@@ -264,7 +233,16 @@ export async function syncBapendaStatus({
       );
     });
 
-    const detailsText = `Auto-Sync Bapenda: Wajib Pajak NOP ${cleanNop} (${taxRecords[0]?.namaWp || "Seseorang"}) telah LUNAS pada ${paymentDateStr || "Bapenda"}`;
+    const rincianBayar =
+      parsed.bayarTotal !== null
+        ? ` Bayar total Bapenda Rp${parsed.bayarTotal.toLocaleString("id-ID")}` +
+          (parsed.bayarDenda ? ` (termasuk denda Rp${parsed.bayarDenda.toLocaleString("id-ID")})` : "") +
+          "."
+        : "";
+    const rincianSelisih = ketetapanSelisih
+      ? ` PERHATIAN: ketetapan Bapenda Rp${parsed.ketetapanBapenda?.toLocaleString("id-ID")} berbeda dari ketetapan lokal Rp${ketetapanLokal.toLocaleString("id-ID")} (selisih Rp${ketetapanSelisih.toLocaleString("id-ID")}); ketetapan lokal tidak diubah, periksa data.`
+      : "";
+    const detailsText = `Auto-Sync Bapenda: Wajib Pajak NOP ${cleanNop} (${taxRecords[0]?.namaWp || "Seseorang"}) telah LUNAS pada ${paymentDateStr || "Bapenda"}.${rincianBayar}${rincianSelisih}`;
 
     await prisma.auditLog.create({
       data: {
@@ -317,6 +295,25 @@ export async function syncBapendaStatus({
         isPaid: true,
         date: paymentDateStr,
         message: `Otomatis dilunaskan! Tercatat dibayar pada ${paymentDateStr || "Bapenda"}`,
+      },
+    };
+  }
+
+  // Pembayaran sebagian: tanggal bayar terisi tetapi tagihan sisa > 0.
+  // Tetap BELUM lunas; sampaikan sisanya, jangan dilunaskan.
+  if (
+    parsed.rowFound &&
+    parsed.nopMatches &&
+    parsed.tagihanTotal !== null &&
+    parsed.tagihanTotal > 0 &&
+    parsed.paymentDate
+  ) {
+    return {
+      status: 200,
+      body: {
+        success: true,
+        isPaid: false,
+        message: `Pembayaran sebagian tercatat di Bapenda pada ${parsed.paymentDateStr}, tagihan ${tahun} masih tersisa Rp${parsed.tagihanTotal.toLocaleString("id-ID")} dan BELUM lunas.`,
       },
     };
   }

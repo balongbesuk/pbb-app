@@ -1,5 +1,12 @@
 # Changelog
 
+## v10.6.8 - 2026-12-27: Pengaman sinkron Bapenda (server)
+
+- **Verifikasi NOP kepala halaman**: sinkron hanya melunaskan bila NOP utuh di kepala halaman Bapenda cocok dengan NOP yang dicek. Baris tahun ada tetapi NOP tidak cocok (halaman orang lain/layout berubah) -> sinkron dibatalkan dengan pesan jelas, tidak ada data berubah.
+- **Tagihan 0 harus eksplisit**: aturan tetap tagihan total 0 = lunas, tetapi sel kosong/"-"/teks tak terbaca tidak lagi terbaca 0. Tanggal pembayaran divalidasi sebagai tanggal kalender sah (00-00-0000 ditolak); pembayaran sebagian bertanggal dengan sisa tagihan > 0 tetap BELUM lunas dan pesannya menyebut sisa tagihan.
+- **Bayar total termasuk denda dicatat**: `pembayaran` diisi dari kolom bayar total Bapenda (termasuk denda) bila terbaca, bukan lagi selalu sebesar ketetapan lokal; rincian denda masuk audit log. Ketetapan Bapenda dicocokkan dengan ketetapan lokal — selisih dicatat di audit untuk diperiksa admin, ketetapan lokal tidak ditimpa diam-diam.
+- Parser dipisah ke `src/lib/bapenda-parse.ts` + 11 tes (`bapenda-parse.test.ts`). Bentuk respons endpoint dan endpoint petugas/APK tidak berubah; PIN turunan NOP, pencarian via nama, dan tukar pajak antar penarik tetap seperti keputusan sebelumnya.
+
 ## v10.6.7 - 2026-12-21: Android sinkron otomatis + disiplin OTA + UI lapangan (JS/OTA)
 
 - **Sinkron otomatis**: selama ada antrean pending dan aplikasi di depan, kiriman dicoba berkala (15 detik naik sampai 2 menit) — sinyal kembali, antrean terkirim sendiri tanpa tombol/buka ulang. Sengaja JS murni tanpa NetInfo (library native) agar tetap bisa OTA; NetInfo asli menunggu build native berikutnya bila diinginkan.
