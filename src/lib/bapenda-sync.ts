@@ -5,6 +5,13 @@ import { notifyUser, notifyNopSubscribers } from "@/lib/push-notification";
 import axios from "axios";
 import { buildPaymentLedgerEntry, recordPaymentLedger } from "@/lib/payment-ledger";
 import { parseBapendaHtml } from "@/lib/bapenda-parse";
+import {
+  evaluateCircuit,
+  shouldAlertAdmin,
+  type BapendaRunOutcome,
+  type BapendaRunRecord,
+} from "@/lib/bapenda-health";
+import { compareBapendaIdentity } from "@/lib/bapenda-identity";
 
 const PUBLIC_BAPENDA_RATE_LIMIT = {
   limit: 10,
@@ -14,7 +21,84 @@ const PUBLIC_BAPENDA_RATE_LIMIT = {
 export type BapendaSyncResponse =
   | { status: 200; body: { success: true; isPaid: true; message: string; date?: string } }
   | { status: 200; body: { success: true; isPaid: false; message: string } }
-  | { status: 400 | 403 | 404 | 429 | 502 | 500; body: { error: string } };
+  | { status: 400 | 403 | 404 | 429 | 502 | 503 | 500; body: { error: string } };
+
+
+/** Catat hasil satu run sinkron (pengaman kesehatan, saran 6). */
+async function recordBapendaRun(
+  outcome: BapendaRunOutcome,
+  cleanNop: string,
+  tahun: number,
+  reason?: string
+): Promise<void> {
+  try {
+    await prisma.auditLog.create({
+      data: {
+        action: "BAPENDA_SYNC_RUN",
+        entity: "TaxData",
+        details: JSON.stringify({ outcome, nop: cleanNop, tahun, ...(reason ? { reason } : {}) }),
+      },
+    });
+  } catch (err) {
+    console.error("Gagal mencatat run sinkron Bapenda:", err);
+  }
+}
+
+async function recentBapendaRuns(): Promise<BapendaRunRecord[]> {
+  const logs = await prisma.auditLog.findMany({
+    where: { action: "BAPENDA_SYNC_RUN" },
+    orderBy: { createdAt: "desc" },
+    take: 30,
+    select: { details: true, createdAt: true },
+  });
+  const runs: BapendaRunRecord[] = [];
+  for (const log of logs) {
+    try {
+      const parsed = JSON.parse(log.details ?? "{}") as { outcome?: BapendaRunOutcome };
+      if (parsed.outcome) runs.push({ outcome: parsed.outcome, at: log.createdAt });
+    } catch {
+      // Catatan rusak diabaikan, bukan dianggap kegagalan.
+    }
+  }
+  return runs;
+}
+
+async function notifyAdmins(title: string, message: string): Promise<void> {
+  try {
+    const admins = await prisma.user.findMany({ where: { role: "ADMIN" }, select: { id: true } });
+    if (admins.length === 0) return;
+    await prisma.notification.createMany({
+      data: admins.map((admin) => ({ userId: admin.id, title, message, type: "INFO" as const, link: "/admin/pajak" })),
+    });
+    for (const admin of admins) notifyUser(admin.id, title, message);
+  } catch (err) {
+    console.error("Gagal mengirim peringatan admin sinkron Bapenda:", err);
+  }
+}
+
+/**
+ * Catat kegagalan run; bila kegagalan beruntun tepat mencapai ambang
+ * breaker, beri tahu admin sekali (Bapenda down / layout berubah).
+ */
+async function recordBapendaFailure(
+  outcome: BapendaRunOutcome,
+  cleanNop: string,
+  tahun: number,
+  reason: string
+): Promise<void> {
+  await recordBapendaRun(outcome, cleanNop, tahun, reason);
+  try {
+    const runs = await recentBapendaRuns();
+    if (shouldAlertAdmin(runs)) {
+      await notifyAdmins(
+        "Sinkron Bapenda Bermasalah",
+        `Sinkron Bapenda gagal beruntun (${reason}). Sinkron dihentikan sementara otomatis; periksa apakah server/layout Bapenda berubah.`
+      );
+    }
+  } catch (err) {
+    console.error("Gagal memeriksa kesehatan sinkron Bapenda:", err);
+  }
+}
 
 export function buildJombangBapendaUrl(cleanNop: string) {
   const p1 = cleanNop.substring(0, 2);
@@ -81,6 +165,7 @@ export async function syncBapendaStatus({
       id: true,
       nop: true,
       namaWp: true,
+      alamatObjek: true,
       penarikId: true,
       ketetapan: true,
       paymentStatus: true,
@@ -110,6 +195,24 @@ export async function syncBapendaStatus({
     };
   }
 
+  // Circuit breaker: kegagalan beruntun (Bapenda down/layout berubah)
+  // menghentikan sinkron sementara agar tidak menghajar server Bapenda.
+  try {
+    const circuit = evaluateCircuit(await recentBapendaRuns());
+    if (circuit.open) {
+      await recordBapendaRun("diblokir_breaker", cleanNop, tahun, `${circuit.consecutiveFailures} kegagalan beruntun`);
+      return {
+        status: 503,
+        body: {
+          error: `Sinkron Bapenda dihentikan sementara karena server Bapenda bermasalah beruntun. Coba lagi dalam ${Math.ceil(circuit.retryAfterSeconds / 60)} menit.`,
+        },
+      };
+    }
+  } catch (err) {
+    // Gagal membaca catatan kesehatan tidak boleh mematikan sinkron.
+    console.error("Gagal memeriksa circuit breaker Bapenda:", err);
+  }
+
   let htmlText = "";
   const targetUrl = buildJombangBapendaUrl(cleanNop);
   
@@ -129,6 +232,7 @@ export async function syncBapendaStatus({
     });
 
     if (response.status !== 200) {
+      await recordBapendaFailure("gagal_http", cleanNop, tahun, `HTTP ${response.status} dari Bapenda`);
       return {
         status: 502,
         body: { error: "Gagal terhubung ke server Bapenda (Status HTTP tidak OK)." },
@@ -154,6 +258,7 @@ export async function syncBapendaStatus({
     }
 
     console.error("[Bapenda Sync Error]:", error);
+    await recordBapendaFailure("gagal_koneksi", cleanNop, tahun, errorMessage);
 
     return {
       status: 502,
@@ -170,6 +275,7 @@ export async function syncBapendaStatus({
     console.error(
       `[Bapenda Sync] NOP kepala halaman tidak cocok untuk NOP ${cleanNop} tahun ${tahun}; sinkron dibatalkan.`
     );
+    await recordBapendaFailure("layout_berubah", cleanNop, tahun, "NOP kepala halaman Bapenda tidak cocok");
     return {
       status: 502,
       body: {
@@ -178,6 +284,54 @@ export async function syncBapendaStatus({
       },
     };
   }
+
+  // Peringatan beda nama/alamat (saran 8): cukup tandai untuk admin,
+  // data lokal tidak diubah otomatis. Hanya bila NOP kepala halaman
+  // cocok sehingga identitas di halaman memang milik NOP ini.
+  if (parsed.nopMatches && (parsed.namaBapenda || parsed.alamatObjekBapenda || parsed.alamatSubjekBapenda)) {
+    try {
+      const comparison = compareBapendaIdentity({
+        namaLokal: taxRecords[0]?.namaWp,
+        alamatLokal: taxRecords[0]?.alamatObjek,
+        namaBapenda: parsed.namaBapenda,
+        alamatBapenda: parsed.alamatObjekBapenda ?? parsed.alamatSubjekBapenda,
+      });
+      if (comparison.namaBeda || comparison.alamatBeda) {
+        const sejak = new Date(Date.now() - 24 * 60 * 60 * 1000);
+        const sudahDitandai = await prisma.auditLog.findFirst({
+          where: {
+            action: "BAPENDA_IDENTITY_MISMATCH",
+            createdAt: { gte: sejak },
+            details: { contains: cleanNop },
+          },
+          select: { id: true },
+        });
+        if (!sudahDitandai) {
+          const bagian = [
+            comparison.namaBeda ? `nama lokal "${taxRecords[0]?.namaWp}" vs Bapenda "${parsed.namaBapenda}"` : null,
+            comparison.alamatBeda
+              ? `alamat lokal "${taxRecords[0]?.alamatObjek}" vs Bapenda "${parsed.alamatObjekBapenda ?? parsed.alamatSubjekBapenda}"`
+              : null,
+          ].filter(Boolean).join("; ");
+          await prisma.auditLog.create({
+            data: {
+              action: "BAPENDA_IDENTITY_MISMATCH",
+              entity: "TaxData",
+              entityId: taxRecords[0] ? String(taxRecords[0].id) : null,
+              details: `NOP ${cleanNop} tahun ${tahun}: beda identitas kepala halaman Bapenda (${bagian}). Kemungkinan mutasi/balik nama belum tercatat; data lokal TIDAK diubah otomatis, periksa manual.`,
+            },
+          });
+          await notifyAdmins(
+            "Beda Nama/Alamat Bapenda",
+            `NOP ${cleanNop}: ${bagian}. Kemungkinan mutasi belum tercatat, periksa manual.`
+          );
+        }
+      }
+    } catch (err) {
+      console.error("Gagal menandai beda identitas Bapenda:", err);
+    }
+  }
+
 
   if (parsed.isPaid) {
     const parsedTgl = parsed.paymentDate ?? new Date();
@@ -288,6 +442,7 @@ export async function syncBapendaStatus({
       console.error("Gagal mengirim notifikasi:", notifErr);
     }
 
+    await recordBapendaRun("lunas", cleanNop, tahun);
     return {
       status: 200,
       body: {
@@ -308,6 +463,7 @@ export async function syncBapendaStatus({
     parsed.tagihanTotal > 0 &&
     parsed.paymentDate
   ) {
+    await recordBapendaRun("sebagian", cleanNop, tahun);
     return {
       status: 200,
       body: {
@@ -318,6 +474,7 @@ export async function syncBapendaStatus({
     };
   }
 
+  await recordBapendaRun(parsed.rowFound ? "belum_lunas" : "tidak_ditemukan", cleanNop, tahun);
   return {
     status: 200,
     body: {

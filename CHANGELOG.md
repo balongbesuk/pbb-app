@@ -1,5 +1,13 @@
 # Changelog
 
+## v10.6.9 - 2026-12-27: Kesehatan sinkron Bapenda + tanda beda nama/alamat (server)
+
+- **Catatan hasil tiap run sinkron**: setiap sinkron Bapenda dicatat di audit log (`BAPENDA_SYNC_RUN`: lunas/belum lunas/sebagian/tidak ditemukan/gagal koneksi/gagal HTTP/layout berubah/diblokir breaker) tanpa skema baru.
+- **Circuit breaker**: 5 kegagalan beruntun (koneksi/HTTP/NOP kepala halaman tidak cocok) menghentikan sinkron sementara 10 menit dengan respons 503 dan pesan coba lagi, agar tidak menghajar server Bapenda yang down/layoutnya berubah. Lewat cooldown satu percobaan dibiarkan lewat; berhasil menutup breaker, gagal membuka cooldown baru. Run yang diblokir tidak memperpanjang cooldown.
+- **Peringatan admin**: saat kegagalan beruntun tepat mencapai ambang, admin diberi notifikasi sekali per rentetan (bukan per kegagalan).
+- **Tanda beda nama/alamat**: nama dan alamat subjek/objek di kepala halaman Bapenda dibandingkan dengan data lokal (ambang longgar, beda gelar/ejaan tidak jadi alarm). Beda jauh dicatat di audit (`BAPENDA_IDENTITY_MISMATCH`, maks sekali per NOP per hari) + notifikasi admin sebagai indikasi mutasi/balik nama belum tercatat — data lokal TIDAK diubah otomatis.
+- Bentuk respons sukses endpoint dan endpoint petugas/APK tidak berubah (hanya status 503 baru saat breaker terbuka); PIN turunan NOP, pencarian via nama, tagihan 0 = lunas, dan tukar pajak antar penarik tetap.
+
 ## v10.6.8 - 2026-12-27: Pengaman sinkron Bapenda (server)
 
 - **Verifikasi NOP kepala halaman**: sinkron hanya melunaskan bila NOP utuh di kepala halaman Bapenda cocok dengan NOP yang dicek. Baris tahun ada tetapi NOP tidak cocok (halaman orang lain/layout berubah) -> sinkron dibatalkan dengan pesan jelas, tidak ada data berubah.

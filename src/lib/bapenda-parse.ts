@@ -36,6 +36,12 @@ export interface BapendaParseResult {
   paymentDateStr: string;
   /** Tanggal pembayaran terparse dan sah; null bila kosong/tidak sah. */
   paymentDate: Date | null;
+  /** Nama wajib pajak di kepala halaman; null bila label tidak ditemukan. */
+  namaBapenda: string | null;
+  /** Alamat subjek pajak di kepala halaman; null bila tidak ditemukan. */
+  alamatSubjekBapenda: string | null;
+  /** Alamat objek pajak di kepala halaman; null bila tidak ditemukan. */
+  alamatObjekBapenda: string | null;
 }
 
 /**
@@ -116,9 +122,34 @@ export function pageContainsNop(html: string, cleanNop: string): boolean {
   return candidates.some((candidate) => candidate.replace(/\D/g, "") === cleanNop);
 }
 
+/**
+ * Baca pasangan label-nilai di kepala halaman, mis.
+ * <tr><td>Nama Wajib Pajak</td><td>...</td></tr>. Label dicocokkan
+ * longgar (huruf besar/kecil, titik dua) agar perubahan kecil layout
+ * tidak langsung menghilangkan identitas.
+ */
+function headerValue($: cheerio.CheerioAPI, labels: string[]): string | null {
+  let value: string | null = null;
+  $("tr").each((_i, el) => {
+    if (value !== null) return;
+    const cells = $(el).find("td, th");
+    if (cells.length < 2) return;
+    const label = $(cells[0]).text().trim().replace(/:$/, "").toUpperCase();
+    if (!labels.includes(label)) return;
+    const text = $(cells[1]).text().trim().replace(/^:\s*/, "");
+    value = text || null;
+  });
+  return value;
+}
+
 export function parseBapendaHtml(html: string, cleanNop: string, tahun: number): BapendaParseResult {
   const $ = cheerio.load(html);
   const nopMatches = pageContainsNop(html, cleanNop);
+  const identity = {
+    namaBapenda: headerValue($, ["NAMA WAJIB PAJAK", "NAMA WP", "NAMA"]),
+    alamatSubjekBapenda: headerValue($, ["ALAMAT SUBJEK PAJAK", "ALAMAT WP", "ALAMAT WAJIB PAJAK"]),
+    alamatObjekBapenda: headerValue($, ["ALAMAT OBJEK PAJAK", "ALAMAT OP", "ALAMAT OBJEK"]),
+  };
 
   let row: BapendaParseResult | null = null;
 
@@ -145,6 +176,7 @@ export function parseBapendaHtml(html: string, cleanNop: string, tahun: number):
       bayarTotal: parseBapendaAmount(cell(7)),
       paymentDateStr,
       paymentDate: paymentDateStr ? parseBapendaDateStrict(paymentDateStr) : null,
+      ...identity,
     };
   });
 
@@ -160,6 +192,7 @@ export function parseBapendaHtml(html: string, cleanNop: string, tahun: number):
       bayarTotal: null,
       paymentDateStr: "",
       paymentDate: null,
+      ...identity,
     }
   );
 }
