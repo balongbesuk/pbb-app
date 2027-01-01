@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getTahunAktif } from "@/lib/tahun-aktif";
 import { requireAdmin } from "@/lib/server-auth";
 import { createSmartScanJob } from "@/lib/archive-smart-scan-job";
 
@@ -14,7 +15,7 @@ export async function POST(req: NextRequest) {
     const fileCandidate = formData.get("file");
     const file = fileCandidate instanceof File ? fileCandidate : null;
     const yearRaw = formData.get("year");
-    const year = yearRaw ? parseInt(yearRaw.toString()) : new Date().getFullYear();
+    const year = yearRaw ? parseInt(yearRaw.toString()) : await getTahunAktif();
 
     if (!file || file.size === 0) {
       return NextResponse.json({ error: "File tidak ditemukan" }, { status: 400 });

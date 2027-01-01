@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useTahunAktif } from "@/hooks/use-tahun-aktif";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,7 +33,9 @@ export function TaxAddManualDialog({
   const [luasTanah, setLuasTanah] = useState("");
   const [luasBangunan, setLuasBangunan] = useState("");
   const [ketetapan, setKetetapan] = useState("");
+  const tahunAktif = useTahunAktif();
   const [tahun, setTahun] = useState(new Date().getFullYear().toString());
+  useEffect(() => { setTahun(tahunAktif.toString()); }, [tahunAktif]);
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>("BELUM_LUNAS");
   const [dusun, setDusun] = useState<string>("");
   const [rw, setRw] = useState<string>("");
@@ -51,7 +54,7 @@ export function TaxAddManualDialog({
     setDusun("");
     setRw("");
     setRt("");
-    setTahun(new Date().getFullYear().toString());
+    setTahun(tahunAktif.toString());
     setPaymentStatus("BELUM_LUNAS");
   };
 
@@ -79,7 +82,7 @@ export function TaxAddManualDialog({
     setCheckingBapenda(true);
     toast.info("Mengambil data dari Bapenda...");
     try {
-      const res = await fetchBapendaData(nop, Number(tahun) || new Date().getFullYear());
+      const res = await fetchBapendaData(nop, Number(tahun) || tahunAktif);
       if (res.success && res.data) {
         toast.success("Berhasil sinkronisasi data dari Bapenda!");
         if (res.data.namaWp) setNamaWp(res.data.namaWp);
@@ -113,7 +116,7 @@ export function TaxAddManualDialog({
         luasTanah: Number(luasTanah) || 0,
         luasBangunan: Number(luasBangunan) || 0,
         ketetapan: Number(ketetapan) || 0,
-        tahun: Number(tahun) || new Date().getFullYear(),
+        tahun: Number(tahun) || tahunAktif,
         paymentStatus,
         dusun: dusun || undefined,
         rw: rw || undefined,

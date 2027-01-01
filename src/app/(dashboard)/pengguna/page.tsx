@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getTahunAktif } from "@/lib/tahun-aktif";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { MapPin } from "lucide-react";
@@ -11,6 +12,7 @@ import { requireAdmin } from "@/lib/server-auth";
 
 export default async function DaftarPenggunaPage() {
   await requireAdmin();
+  const tahunAktif = await getTahunAktif();
 
   const users = await prisma.user.findMany({
     orderBy: { role: "asc" },
@@ -26,7 +28,7 @@ export default async function DaftarPenggunaPage() {
       rw: true,
       avatarUrl: true,
       _count: {
-        select: { taxData: { where: { tahun: new Date().getFullYear() } } },
+        select: { taxData: { where: { tahun: tahunAktif } } },
       },
     },
   });

@@ -2,12 +2,13 @@
 
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { useCallback, useMemo, useTransition } from "react";
+import { useTahunAktif } from "@/hooks/use-tahun-aktif";
 
 export function useTaxFilters() {
   const rawSearchParams = useSearchParams();
   const searchParamsString = rawSearchParams?.toString() ?? "";
   const pathnameValue = usePathname() ?? "/data-pajak";
-  const currentYear = useMemo(() => new Date().getFullYear().toString(), []);
+  const currentYear = useTahunAktif().toString();
   const searchParams = useMemo(() => new URLSearchParams(searchParamsString), [searchParamsString]);
 
   const router = useRouter();

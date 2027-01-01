@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { resolveTahun } from "@/lib/tahun-aktif";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import ExcelJS from "exceljs";
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest) {
     const rw = searchParams.get("rw") || "all";
     const rt = searchParams.get("rt") || "all";
     const penarik = searchParams.get("penarik") || "all";
-    const tahun = parseInt(searchParams.get("tahun") || new Date().getFullYear().toString());
+    const tahun = await resolveTahun(searchParams.get("tahun"));
 
     // Build Where Clause
     const whereClause: Prisma.TaxDataWhereInput = { tahun };

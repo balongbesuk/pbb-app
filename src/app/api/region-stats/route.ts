@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { resolveTahun } from "@/lib/tahun-aktif";
 import { prisma } from "@/lib/prisma";
 
 type AggregateRow = {
@@ -14,7 +15,7 @@ const statsCache = new Map<string, { data: any; expiry: number }>();
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const tahun = parseInt(searchParams.get("tahun") || new Date().getFullYear().toString());
+    const tahun = await resolveTahun(searchParams.get("tahun"));
 
     const cacheKey = `region-stats:${tahun}`;
     const cached = statsCache.get(cacheKey);

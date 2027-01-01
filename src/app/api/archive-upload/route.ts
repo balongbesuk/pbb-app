@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getTahunAktif } from "@/lib/tahun-aktif";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import fs from "fs";
@@ -24,7 +25,7 @@ export async function POST(req: NextRequest) {
     const formData = await req.formData();
     const files = formData.getAll("files").filter((value): value is File => value instanceof File);
     const yearRaw = formData.get("year");
-    const year = yearRaw ? parseInt(yearRaw.toString()) : new Date().getFullYear();
+    const year = yearRaw ? parseInt(yearRaw.toString()) : await getTahunAktif();
 
     if (!files.length) {
       return NextResponse.json({ success: false, message: "File arsip tidak ditemukan." }, { status: 400 });

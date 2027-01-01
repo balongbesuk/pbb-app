@@ -26,7 +26,13 @@ export async function GET() {
     });
 
     if (config) {
-      return NextResponse.json(config);
+      // Tahun data pajak yang tersedia (agregat saja) untuk pemilih tahun peta GIS publik.
+      const tahunRows = await prisma.taxData.findMany({
+        select: { tahun: true },
+        distinct: ["tahun"],
+        orderBy: { tahun: "desc" },
+      });
+      return NextResponse.json({ ...config, tahunTersedia: tahunRows.map((r) => r.tahun) });
     }
 
     return NextResponse.json({ namaDesa: "", kecamatan: "", kabupaten: "", logoUrl: null });

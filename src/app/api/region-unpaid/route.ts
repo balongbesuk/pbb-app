@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { resolveTahun } from "@/lib/tahun-aktif";
 export const dynamic = "force-dynamic";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -32,7 +33,7 @@ function maskNop(nop: string): string {
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const tahun = parseInt(searchParams.get("tahun") || new Date().getFullYear().toString());
+    const tahun = await resolveTahun(searchParams.get("tahun"));
     const source = searchParams.get("source");
 
     let isOfficer = false;

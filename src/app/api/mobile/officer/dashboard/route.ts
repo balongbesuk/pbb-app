@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { resolveTahun } from "@/lib/tahun-aktif";
 export const dynamic = "force-dynamic";
 import { prisma } from "@/lib/prisma";
 import { requireMobileAuth, unauthorizedMobileResponse } from "@/lib/mobile-auth";
@@ -20,7 +21,7 @@ export async function GET(req: Request) {
     }
 
     const { searchParams } = new URL(req.url);
-    const tahun = parseInt(searchParams.get("tahun") || new Date().getFullYear().toString());
+    const tahun = await resolveTahun(searchParams.get("tahun"));
 
     const isAdmin = auth.role === "ADMIN";
     const whereClause: Prisma.TaxDataWhereInput = { tahun };

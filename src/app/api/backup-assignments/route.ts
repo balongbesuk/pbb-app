@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { resolveTahun } from "@/lib/tahun-aktif";
 import { prisma } from "@/lib/prisma";
 import ExcelJS from "exceljs";
 import { getServerSession } from "next-auth";
@@ -14,7 +15,7 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url);
-    const tahun = parseInt(searchParams.get("tahun") || new Date().getFullYear().toString());
+    const tahun = await resolveTahun(searchParams.get("tahun"));
 
     // Fetch all tax data for the year, including their assigned penarik
     const allTaxData = await prisma.taxData.findMany({

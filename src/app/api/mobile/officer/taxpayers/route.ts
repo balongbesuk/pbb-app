@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { resolveTahun } from "@/lib/tahun-aktif";
 import { prisma } from "@/lib/prisma";
 import { requireMobileAuth, unauthorizedMobileResponse } from "@/lib/mobile-auth";
 import type { PaymentStatus, Prisma } from "@prisma/client";
@@ -19,7 +20,7 @@ export async function GET(req: Request) {
     }
 
     const { searchParams } = new URL(req.url);
-    const tahun = parseInt(searchParams.get("tahun") || new Date().getFullYear().toString());
+    const tahun = await resolveTahun(searchParams.get("tahun"));
     const search = searchParams.get("search") || "";
     const status = searchParams.get("status"); // LUNAS or BELUM_LUNAS
     const page = parseInt(searchParams.get("page") || "1");

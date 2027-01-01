@@ -411,13 +411,13 @@ function MapControls({
   );
 }
 
-function MapLegend() {
+function MapLegend({ tahun }: { tahun: number }) {
   return (
     <div className={cn(
         "absolute z-[450] bg-white/95 dark:bg-[#050505]/95 backdrop-blur-3xl p-4 sm:p-5 rounded-[1.5rem] sm:rounded-[2rem] shadow-2xl border border-slate-200 dark:border-white/10 min-w-[120px] sm:min-w-[160px]",
         "top-8 right-8"
     )}>
-      <div className="text-[9px] font-black text-slate-500 dark:text-white/40 uppercase tracking-widest mb-3 text-center">Status Bayar</div>
+      <div className="text-[9px] font-black text-slate-500 dark:text-white/40 uppercase tracking-widest mb-3 text-center">Status Bayar {tahun}</div>
       <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
               <span className="text-[9px] font-bold text-slate-700 dark:text-white/60">Sangat Baik</span>
@@ -815,6 +815,7 @@ export function RegionMap({
         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
           <div style="background: ${color}20; color: ${color}; width: 24px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-center; font-size: 14px;">📍</div>
           <span style="font-size: 13px; font-weight: 800; color: #0f172a; letter-spacing: -0.02em;">${title}</span>
+          <span style="margin-left: auto; font-size: 10px; font-weight: 800; color: #64748b; background: #f1f5f9; border-radius: 999px; padding: 2px 8px;">${tahun}</span>
         </div>
         
         <div style="background: #f8fafc; border-radius: 12px; padding: 10px; border: 1px solid #f1f5f9;">
@@ -1078,13 +1079,13 @@ export function RegionMap({
             digitizeMode={digitizeMode} setDigitizeMode={setDigitizeMode}
           />
           
-          {showDesa && <GeoJSON key={`desa-${showDesa}-${Object.keys(stats).length}`} data={{ type: "FeatureCollection", features: desaFeatures } as RegionFeatureCollection} style={getLayerStyle} onEachFeature={onEachFeatureGeneric} />}
-          {showDusun && <GeoJSON key={`dusun-${showDusun}-${Object.keys(stats).length}`} data={{ type: "FeatureCollection", features: dusunFeatures } as RegionFeatureCollection} style={getLayerStyle} onEachFeature={onEachFeatureGeneric} />}
-          {showBlok && <GeoJSON key={`blok-${showBlok}-${Object.keys(stats).length}`} data={{ type: "FeatureCollection", features: blokFeatures } as RegionFeatureCollection} style={getLayerStyle} onEachFeature={onEachFeatureGeneric} />}
-          {showRW && <GeoJSON key={`rw-${showRW}-${Object.keys(stats).length}`} data={{ type: "FeatureCollection", features: rwFeatures } as RegionFeatureCollection} style={getLayerStyle} onEachFeature={onEachFeatureGeneric} />}
+          {showDesa && <GeoJSON key={`desa-${showDesa}-${tahun}-${Object.keys(stats).length}`} data={{ type: "FeatureCollection", features: desaFeatures } as RegionFeatureCollection} style={getLayerStyle} onEachFeature={onEachFeatureGeneric} />}
+          {showDusun && <GeoJSON key={`dusun-${showDusun}-${tahun}-${Object.keys(stats).length}`} data={{ type: "FeatureCollection", features: dusunFeatures } as RegionFeatureCollection} style={getLayerStyle} onEachFeature={onEachFeatureGeneric} />}
+          {showBlok && <GeoJSON key={`blok-${showBlok}-${tahun}-${Object.keys(stats).length}`} data={{ type: "FeatureCollection", features: blokFeatures } as RegionFeatureCollection} style={getLayerStyle} onEachFeature={onEachFeatureGeneric} />}
+          {showRW && <GeoJSON key={`rw-${showRW}-${tahun}-${Object.keys(stats).length}`} data={{ type: "FeatureCollection", features: rwFeatures } as RegionFeatureCollection} style={getLayerStyle} onEachFeature={onEachFeatureGeneric} />}
           {showRT && <GeoJSON key={`rt-${showRT}-${tahun}-${Object.keys(stats).length}`} data={{ type: "FeatureCollection", features: rtFeatures } as RegionFeatureCollection} style={getLayerStyle} onEachFeature={onEachFeatureGeneric} />}
-          {showWp && wpData && <GeoJSON key={`wp-${showWp}-${Object.keys(stats).length}`} data={wpData} style={getWpStyle} onEachFeature={onEachFeatureWp} />}
-          <MapLegend />
+          {showWp && wpData && <GeoJSON key={`wp-${showWp}-${tahun}-${Object.keys(stats).length}`} data={wpData} style={getWpStyle} onEachFeature={onEachFeatureWp} />}
+          <MapLegend tahun={tahun} />
         </MapContainer>
 
         {/* Digitize Panel */}

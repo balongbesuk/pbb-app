@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 const RegionMap = dynamic(() => import("@/components/map/region-map").then((mod) => mod.RegionMap), { ssr: false, loading: () => <div className="h-full w-full flex items-center justify-center bg-slate-50 dark:bg-slate-900 rounded-3xl"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div></div> });
-import { Loader2, Map as MapIcon, Layers, Maximize, MousePointer2 } from "lucide-react";
+import { Loader2, Map as MapIcon, Layers, Maximize, MousePointer2, Calendar } from "lucide-react";
 
 interface PublicGisProps {
   tahunPajak: number;
@@ -16,11 +16,17 @@ export function PublicGis({ tahunPajak }: PublicGisProps) {
     showUnpaidGis: boolean;
   } | null>(null);
   const [loading, setLoading] = useState(true);
+  // Bawaan mengikuti tahun pajak aktif; warga bisa melihat tahun lain yang datanya ada.
+  const [tahun, setTahun] = useState(tahunPajak);
+  const [tahunTersedia, setTahunTersedia] = useState<number[]>([tahunPajak]);
 
   useEffect(() => {
     fetch("/api/village-config")
       .then((r) => r.json())
       .then((d) => {
+        if (Array.isArray(d.tahunTersedia) && d.tahunTersedia.length > 0) {
+          setTahunTersedia(d.tahunTersedia);
+        }
         if (d.mapCenterLat && d.mapCenterLng) {
           setMapConfig({
             center: [d.mapCenterLat, d.mapCenterLng],
@@ -47,12 +53,32 @@ export function PublicGis({ tahunPajak }: PublicGisProps) {
 
 
         <RegionMap
-          tahun={tahunPajak}
+          tahun={tahun}
           center={mapConfig?.center}
           zoom={mapConfig?.zoom}
           isPublic={true}
           showUnpaidDetailsGis={mapConfig?.showUnpaidGis}
         />
+
+        {/* Pemilih tahun data peta */}
+        <div className="absolute top-6 left-6 z-[1000] flex items-center gap-2 bg-white/95 dark:bg-[#050505]/95 backdrop-blur-md px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl">
+          <Calendar className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+          <label htmlFor="gis-tahun" className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-white/50">
+            Tahun Pajak
+          </label>
+          <select
+            id="gis-tahun"
+            value={tahun}
+            onChange={(e) => setTahun(parseInt(e.target.value, 10))}
+            className="bg-transparent text-sm font-black text-slate-900 dark:text-white outline-none cursor-pointer"
+          >
+            {tahunTersedia.map((t) => (
+              <option key={t} value={t}>
+                {t}{t === tahunPajak ? " (aktif)" : ""}
+              </option>
+            ))}
+          </select>
+        </div>
 
         {/* Floating Guide */}
         <div className="absolute bottom-10 left-6 z-[1000] max-w-[200px] hidden lg:block">

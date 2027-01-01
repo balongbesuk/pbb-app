@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Search, RotateCcw } from "lucide-react";
+import { useTahunAktif } from "@/hooks/use-tahun-aktif";
 
 type Props = {
   dusuns: string[];
@@ -15,6 +16,7 @@ export function LaporanGisFilters({ dusuns, bloks, rws, rts }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
+  const tahunAktif = useTahunAktif();
 
   const [q, setQ] = useState(searchParams.get("q") || "");
   const [dusun, setDusun] = useState(searchParams.get("dusun") || "");
@@ -53,7 +55,7 @@ export function LaporanGisFilters({ dusuns, bloks, rws, rts }: Props) {
     setRw("");
     setRt("");
     startTransition(() => {
-      router.push(`?tahun=${searchParams.get("tahun") || new Date().getFullYear()}`);
+      router.push(`?tahun=${searchParams.get("tahun") || tahunAktif}`);
     });
   }
 

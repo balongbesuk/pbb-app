@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { resolveTahun } from "@/lib/tahun-aktif";
 export const dynamic = "force-dynamic";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
@@ -12,7 +13,7 @@ export async function GET(req: Request) {
   }
 
   const { searchParams } = new URL(req.url);
-  const tahun = parseInt(searchParams.get("tahun") || new Date().getFullYear().toString());
+  const tahun = await resolveTahun(searchParams.get("tahun"));
 
   // Baca NOP dari peta WP privat (storage, bukan public/)
   const gisNops = new Set<string>(

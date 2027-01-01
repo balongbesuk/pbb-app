@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useTahunAktif } from "@/hooks/use-tahun-aktif";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -55,7 +56,10 @@ interface RequirementCheckResult {
 export default function UploadPBBPage() {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
+  const tahunAktif = useTahunAktif();
   const [tahun, setTahun] = useState(new Date().getFullYear());
+  const [tahunDiubah, setTahunDiubah] = useState(false);
+  useEffect(() => { if (!tahunDiubah) setTahun(tahunAktif); }, [tahunAktif, tahunDiubah]);
   const [isUploading, setIsUploading] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
@@ -231,7 +235,7 @@ export default function UploadPBBPage() {
                 id="upload-year-input"
                 type="number"
                 value={tahun}
-                onChange={(e) => setTahun(parseInt(e.target.value) || new Date().getFullYear())}
+                onChange={(e) => { setTahunDiubah(true); setTahun(parseInt(e.target.value) || tahunAktif); }}
                 className="h-8 w-20 bg-white dark:bg-zinc-800 font-black text-center border-none rounded-xl text-xs text-slate-800 dark:text-white"
               />
             </div>

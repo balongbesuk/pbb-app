@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { resolveTahun } from "@/lib/tahun-aktif";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -38,7 +39,7 @@ export default async function LaporanGisPage({
   }
 
   const params = await searchParams;
-  const tahun = parseInt(params.tahun || new Date().getFullYear().toString());
+  const tahun = await resolveTahun(params.tahun);
   const q = params.q || "";
   const filterDusun = params.dusun || "";
   const filterBlok = params.blok || "";

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { resolveTahun } from "@/lib/tahun-aktif";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const query = searchParams.get("q") || "";
   const page = parseInt(searchParams.get("page") || "1");
-  const tahun = parseInt(searchParams.get("tahun") || new Date().getFullYear().toString());
+  const tahun = await resolveTahun(searchParams.get("tahun"));
   const filterDusun = searchParams.get("dusun") || "";
   const filterRw = searchParams.get("rw") || "";
   const filterRt = searchParams.get("rt") || "";

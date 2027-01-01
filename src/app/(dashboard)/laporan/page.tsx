@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { resolveTahun } from "@/lib/tahun-aktif";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -41,7 +42,7 @@ export default async function LaporanPage({
   const session = await getServerSession(authOptions);
   const currentUser = session?.user as AppUser | undefined;
   const params = await searchParams;
-  const currentYear = parseInt(params.tahun || new Date().getFullYear().toString());
+  const currentYear = await resolveTahun(params.tahun);
 
   // Aggregate Data by Penarik and PaymentStatus
   const penarikStatsRaw = await prisma.taxData.groupBy({

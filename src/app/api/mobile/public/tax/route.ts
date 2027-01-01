@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { resolveTahun } from "@/lib/tahun-aktif";
 import { searchPublicTaxData } from "@/app/actions/public-actions";
 
 const corsHeaders = {
@@ -11,7 +12,7 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const query = searchParams.get("query") || searchParams.get("nop") || "";
-    const tahun = parseInt(searchParams.get("tahun") || new Date().getFullYear().toString());
+    const tahun = await resolveTahun(searchParams.get("tahun"));
     const page = parseInt(searchParams.get("page") || "1");
     
     // Authenticate internal server call without exposing a client-controlled skipTurnstile flag

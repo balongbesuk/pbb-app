@@ -1,4 +1,5 @@
 import { Suspense, cache, type ReactNode } from "react";
+import { resolveTahun } from "@/lib/tahun-aktif";
 import { prisma } from "@/lib/prisma";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -426,7 +427,7 @@ export default async function DashboardPage({
   searchParams: Promise<{ tahun?: string }>;
 }) {
   const params = await searchParams;
-  const currentYear = parseInt(params.tahun || new Date().getFullYear().toString());
+  const currentYear = await resolveTahun(params.tahun);
   const session = await getServerSession(authOptions);
   const currentUser = session?.user as SessionUser | undefined;
   if (!currentUser) {

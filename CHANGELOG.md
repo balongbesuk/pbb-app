@@ -1,5 +1,14 @@
 # Changelog
 
+## v10.6.14 - 2027-01-01: Semua sistem mengikuti tahun pajak aktif + peta GIS bertahun (server)
+
+- **Audit tahun**: tidak ada tahun hardcoded, tetapi banyak bawaan memakai tahun kalender — saat kalender 2027 dan tahun pajak aktif masih 2026, dashboard/data pajak/laporan/laporan GIS/endpoint APK bisa menampilkan tahun berbeda dari halaman publik.
+- **Satu patokan `tahunPajak` aktif**: bawaan dashboard, data pajak, laporan, laporan GIS, pengguna, ekspor/cetak laporan, backup penugasan, statistik wilayah/peta, dan endpoint petugas/APK (dashboard + daftar WP) serta cek publik kini mengikuti tahun pajak aktif bila parameter tahun tidak diberikan. Parameter tahun eksplisit tetap dihormati untuk melihat tahun lain.
+- **Tampilan klien**: filter tahun dashboard/data pajak, reset laporan GIS, target impor, dan tambah data manual bawaannya tahun aktif.
+- **Peta GIS publik**: pemilih Tahun Pajak (bawaan tahun aktif, ditandai "(aktif)", pilihan dari tahun yang datanya ada mis. 2026/2027), legenda "Status Bayar {tahun}", dan popup wilayah menampilkan tahunnya. Ganti tahun memuat ulang statistik semua layer.
+- **Arsip**: unggah/scan arsip tanpa tahun mengikuti tahun aktif.
+- Data pajak 2026/2027, status lunas, penarik, tahun pajak aktif, dan toggle Auto-Sync Bapenda (mati) tidak diubah. Bentuk respons endpoint APK tidak berubah, tidak perlu build/OTA APK; petugas yang tidak mengirim tahun kini menerima data tahun aktif.
+
 ## v10.6.13 - 2027-01-01: Backup/restore penugasan mengikuti tahun pajak aktif (server)
 
 - **Jebakan tahun lama ditutup**: tombol Backup/Restore Penugasan sebelumnya mengunci tahun 2026, sehingga sesudah tahun pajak aktif diganti (mis. 2027) backup tetap menarik penugasan 2026 dan restore bisa menimpa alokasi penarik tahun lama.

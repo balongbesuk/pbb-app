@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Calendar } from "lucide-react";
+import { useTahunAktif } from "@/hooks/use-tahun-aktif";
 
 export function DashboardFilters() {
   const router = useRouter();
@@ -17,9 +18,11 @@ export function DashboardFilters() {
   const searchParams = useSearchParams();
   const currentParams = new URLSearchParams(searchParams?.toString() ?? "");
 
-  const currentYear = currentParams.get("tahun") || new Date().getFullYear().toString();
-  const currentYearNum = new Date().getFullYear();
-  const years = Array.from({ length: 5 }, (_, i) => (currentYearNum + 1 - i).toString());
+  const tahunAktif = useTahunAktif();
+  const currentYear = currentParams.get("tahun") || tahunAktif.toString();
+  const years = Array.from(
+    new Set([tahunAktif + 1, tahunAktif, tahunAktif - 1, tahunAktif - 2, tahunAktif - 3, parseInt(currentYear, 10)])
+  ).sort((a, b) => b - a).map(String);
 
   const handleYearChange = (val: string) => {
     const params = new URLSearchParams(currentParams);

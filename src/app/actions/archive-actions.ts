@@ -1,5 +1,6 @@
 "use server";
 import fs from "fs";
+import { getTahunAktif } from "@/lib/tahun-aktif";
 import path from "path";
 import { revalidatePath } from "next/cache";
 import { requireAdmin, requireAuth } from "@/lib/server-auth";
@@ -106,7 +107,7 @@ export async function uploadArchives(formData: FormData) {
     await requireAdmin();
     const files = formData.getAll("files") as File[];
     const yearRaw = formData.get("year");
-    const year = yearRaw ? parseInt(yearRaw.toString()) : new Date().getFullYear();
+    const year = yearRaw ? parseInt(yearRaw.toString()) : await getTahunAktif();
     const archiveDir = getArchiveDir(year);
     
     ensureArchiveDir(year);

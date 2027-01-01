@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { resolveTahun } from "@/lib/tahun-aktif";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -12,7 +13,7 @@ export async function GET(req: NextRequest) {
   }
 
   const { searchParams } = new URL(req.url);
-  const tahun = parseInt(searchParams.get("tahun") || new Date().getFullYear().toString());
+  const tahun = await resolveTahun(searchParams.get("tahun"));
   const config = await getVillageConfig();
 
   const now = new Date();

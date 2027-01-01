@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { resolveTahun } from "@/lib/tahun-aktif";
 import { TaxDataTable } from "@/components/tax/tax-data-table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getServerSession } from "next-auth";
@@ -82,7 +83,7 @@ export default async function DataPajakPage({
   const params = await searchParams;
   const query = params.q || "";
   const page = parseInt(params.page || "1");
-  const tahun = parseInt(params.tahun || new Date().getFullYear().toString());
+  const tahun = await resolveTahun(params.tahun);
   const filterDusun = params.dusun || "";
   const filterRw = params.rw || "";
   const filterRt = params.rt || "";
