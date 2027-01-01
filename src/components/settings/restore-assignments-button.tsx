@@ -84,7 +84,7 @@ export function RestoreAssignmentsButton({ tahun }: { tahun: number }) {
         disabled={loading}
       >
         {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <History className="h-4 w-4" />}
-        Restore Penugasan
+        Restore Penugasan {tahun}
       </Button>
 
       <Dialog open={isConfirmOpen} onOpenChange={(open) => !open && cancelRestore()}>
@@ -95,7 +95,7 @@ export function RestoreAssignmentsButton({ tahun }: { tahun: number }) {
               Peringatan Pemulihan Penugasan
             </DialogTitle>
             <DialogDescription className="text-foreground/70 pt-1">
-              Anda akan mengimpor data penugasan dari file Excel/CSV. Tindakan ini berpotensi{" "}
+              Anda akan mengimpor data penugasan tahun {tahun} dari file Excel/CSV. Tindakan ini berpotensi{" "}
               <strong>mengubah area tugas penarik pajak saat ini</strong> sesuai dengan isi file
               tersebut.
             </DialogDescription>

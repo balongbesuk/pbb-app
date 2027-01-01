@@ -437,7 +437,7 @@ function MapLegend() {
 }
 
 export function RegionMap({ 
-  tahun = 2026, 
+  tahun = new Date().getFullYear(), 
   center = [-7.5744, 112.235], 
   zoom = 15,
   isPublic = false,

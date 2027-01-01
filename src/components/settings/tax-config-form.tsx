@@ -14,7 +14,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 export function TaxConfigForm() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [tahun, setTahun] = useState(2026);
+  const [tahun, setTahun] = useState(new Date().getFullYear());
   const [jatuhTempo, setJatuhTempo] = useState("31 Agustus");
   const [bapendaUrl, setBapendaUrl] = useState("");
   const [bapendaPaymentUrl, setBapendaPaymentUrl] = useState("");
@@ -143,7 +143,7 @@ export function TaxConfigForm() {
                       id="tahun-aktif"
                       type="number"
                       value={tahun}
-                      onChange={(e) => setTahun(parseInt(e.target.value) || 2026)}
+                      onChange={(e) => setTahun(parseInt(e.target.value) || new Date().getFullYear())}
                       className="h-8 w-24 bg-white dark:bg-zinc-800 font-black text-center border-none rounded-xl text-xs text-slate-800 dark:text-white mt-0.5"
                     />
                   </div>

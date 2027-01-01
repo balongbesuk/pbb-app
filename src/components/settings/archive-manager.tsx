@@ -17,7 +17,7 @@ export function ArchiveManager() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "connected" | "orphan">("all");
-  const [selectedYear, setSelectedYear] = useState(2026);
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 24;
   
@@ -150,7 +150,7 @@ export function ArchiveManager() {
               id="year-select"
               type="number"
               value={selectedYear}
-              onChange={(e) => setSelectedYear(parseInt(e.target.value) || 2026)}
+              onChange={(e) => setSelectedYear(parseInt(e.target.value) || new Date().getFullYear())}
               className="h-8 w-20 bg-slate-100 dark:bg-zinc-800 font-black text-center border-none rounded-xl text-xs text-slate-800 dark:text-white"
             />
           </div>

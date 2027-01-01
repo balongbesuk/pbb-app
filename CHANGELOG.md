@@ -1,5 +1,12 @@
 # Changelog
 
+## v10.6.13 - 2027-01-01: Backup/restore penugasan mengikuti tahun pajak aktif (server)
+
+- **Jebakan tahun lama ditutup**: tombol Backup/Restore Penugasan sebelumnya mengunci tahun 2026, sehingga sesudah tahun pajak aktif diganti (mis. 2027) backup tetap menarik penugasan 2026 dan restore bisa menimpa alokasi penarik tahun lama.
+- **Mengikuti tahun aktif**: backup/restore penugasan kini memakai `tahunPajak` aktif dari konfigurasi desa, dan tahunnya tampil di tombol serta dialog konfirmasi restore.
+- **Bawaan tahun tidak lagi 2026**: konfigurasi baru/reset, form tahun aktif, arsip, dan peta wilayah memakai tahun berjalan sebagai bawaan. Tahun pajak aktif yang sudah tersimpan tidak diubah.
+- Data pajak 2026/2027, status lunas, penarik, tahun pajak aktif, dan toggle Auto-Sync Bapenda (mati) tidak diubah. Endpoint petugas/APK tidak berubah, tidak perlu build/OTA APK.
+
 ## v10.6.12 - 2027-01-01: Backup utuh streaming, tidak lagi timeout 524/502 (server)
 
 - **Penyebab**: backup utuh (`/api/backup`) dibangun seluruhnya di RAM (AdmZip in-memory, termasuk arsip digital SPPT) sehingga di VPS 1,9 GB prosesnya memblokir aplikasi dan Cloudflare membalas 524/502 saat persiapan impor 2027.
