@@ -12,6 +12,7 @@ import "@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css";
 import { RegionUnpaidDialog } from "./region-unpaid-dialog";
 import { WpDigitizePanel } from "./wp-digitize-panel";
 import { WpReassignPanel } from "./wp-reassign-panel";
+import { WpSplitPanel } from "./wp-split-panel";
 
 // Inisialisasi Geoman sekali di sisi client — mengaugment Leaflet.Map.prototype dengan .pm
 // Harus diimport SEBELUM MapContainer dibuat agar addInitHook berjalan.
@@ -221,6 +222,45 @@ function GeomanController({
     };
   }, [active, selectedNop, map, onCreated]);
 
+  return null;
+}
+
+// Komponen Geoman untuk menggambar garis potong pecah bidang
+function SplitLineController({
+  active,
+  onCreated,
+}: {
+  active: boolean;
+  onCreated: (line: [number, number][]) => void;
+}) {
+  const map = useMap();
+  useEffect(() => {
+    if (!active) return;
+    let handler: ((e: any) => void) | null = null;
+    let mounted = true;
+    (async () => {
+      await ensureGeoman();
+      const pm = (map as any).pm;
+      if (!pm || !mounted) return;
+      handler = (e: any) => {
+        const coords = e.layer.toGeoJSON().geometry.coordinates;
+        map.removeLayer(e.layer);
+        onCreated(coords);
+      };
+      (map as any).on("pm:create", handler);
+      pm.enableDraw("Line", {
+        snappable: true,
+        snapDistance: 20,
+        templineStyle: { color: "#7c3aed" },
+        hintlineStyle: { color: "#7c3aed", dashArray: [5, 5] },
+      });
+    })();
+    return () => {
+      mounted = false;
+      if (handler) (map as any).off("pm:create", handler);
+      (map as any).pm?.disableDraw?.();
+    };
+  }, [active, map, onCreated]);
   return null;
 }
 
@@ -457,6 +497,9 @@ export function RegionMap({
   const mapRef = useRef<HTMLDivElement>(null);
   const [editingWp, setEditingWp] = useState<{ name: string; fullNop: string; cleanNop: string } | null>(null);
   const [reassignWp, setReassignWp] = useState<{ name: string; fullNop: string } | null>(null);
+  const [splitWp, setSplitWp] = useState<{ name: string; fullNop: string } | null>(null);
+  const [splitLine, setSplitLine] = useState<[number, number][] | null>(null);
+  const [splitDrawing, setSplitDrawing] = useState(false);
   const wpLayersRef = useRef<{ [nop: string]: any }>({});
   const [geoData, setGeoData] = useState<RegionFeatureCollection | null>(null);
   const [stats, setStats] = useState<Record<string, RegionStat>>({});
@@ -499,6 +542,12 @@ export function RegionMap({
   const [pendingGeometry, setPendingGeometry] = useState<any | null>(null);
   const [selectedDigitizeNop, setSelectedDigitizeNop] = useState<any | null>(null);
   const [wpRefreshCount, setWpRefreshCount] = useState(0);
+  // Muat ulang layer WP dari server agar hasil edit/tambah/ganti/pecah/hapus
+  // langsung tampil tanpa refresh manual halaman.
+  const refreshWp = () => {
+    setWpData(null);
+    setWpRefreshCount((c) => c + 1);
+  };
 
   const handleCancelEdit = () => {
     if (!editingWp) return;
@@ -507,7 +556,7 @@ export function RegionMap({
       layer.pm.disable();
     }
     setEditingWp(null);
-    setWpData(null); // reload layers to revert any unsaved drag changes
+    refreshWp(); // revert any unsaved drag changes
   };
 
   const handleSaveEdit = () => {
@@ -527,7 +576,7 @@ export function RegionMap({
           alert("Batas bidang tanah berhasil diperbarui.");
           layer.pm.disable();
           setEditingWp(null);
-          setWpData(null); // reload layers to fetch the updated geometry
+          refreshWp();
         } else {
           alert("Gagal menyimpan: " + (data.error || "error tidak diketahui"));
         }
@@ -557,7 +606,7 @@ export function RegionMap({
           if (!active) return;
           const fetchWpGeoJson = wpData
             ? Promise.resolve(wpData)
-            : fetch(`/api/peta/wp?v=${Date.now()}`).then((res) => {
+            : fetch(`/api/peta/wp`, { cache: "no-cache" }).then((res) => {
                 if (!res.ok) throw new Error("Gagal memuat peta bidang");
                 return res.json();
               });
@@ -687,8 +736,7 @@ export function RegionMap({
           .then(data => {
             if (data.success) {
               alert("Batas bidang tanah berhasil dihapus dari peta.");
-              setWpData(null);
-              setWpRefreshCount(c => c + 1);
+              refreshWp();
             } else {
               alert("Gagal menghapus: " + (data.error || "error tidak diketahui"));
             }
@@ -708,6 +756,19 @@ export function RegionMap({
         if (nop) {
           wpLayersRef.current[nop.replace(/\D/g, "")]?.closePopup();
           setReassignWp({ name, fullNop: nop });
+        }
+        return;
+      }
+
+      const splitBtn = target.closest(".split-wp-btn") as HTMLElement | null;
+      if (splitBtn) {
+        const nop = splitBtn.dataset.nop;
+        const name = splitBtn.dataset.name || "Wajib Pajak";
+        if (nop) {
+          wpLayersRef.current[nop.replace(/\D/g, "")]?.closePopup();
+          setSplitLine(null);
+          setSplitDrawing(false);
+          setSplitWp({ name, fullNop: nop });
         }
         return;
       }
@@ -952,6 +1013,18 @@ export function RegionMap({
         </button>
     ` : "";
 
+    const splitButton = (!isPublic) ? `
+        <button
+          class="split-wp-btn"
+          data-nop="${escapeHtml(props.fullNop)}"
+          data-name="${escapeHtml(displayName)}"
+          style="display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; background: #f5f3ff; border: 1px solid #ddd6fe; color: #6d28d9; border-radius: 8px; padding: 7px; font-weight: 700; font-size: 10px; cursor: pointer; transition: all 0.2s;"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="pointer-events: none;"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+          Pecah Bidang
+        </button>
+    ` : "";
+
     const deleteButton = (!isPublic) ? `
         <button 
           class="delete-wp-btn" 
@@ -997,6 +1070,7 @@ export function RegionMap({
           </a>
           ${editButton}
           ${reassignButton}
+          ${splitButton}
           ${deleteButton}
         </div>
       </div>
@@ -1010,9 +1084,9 @@ export function RegionMap({
     }
 
     if (!isMobile) {
-      regionLayer.bindTooltip(label, { sticky: true });
+      regionLayer.bindTooltip(() => label, { sticky: true });
     }
-    regionLayer.bindPopup(label, { closeButton: false });
+    regionLayer.bindPopup(() => label, { closeButton: false });
     
     regionLayer.on({
       mouseover: (event: any) => { 
@@ -1072,7 +1146,7 @@ export function RegionMap({
       <style dangerouslySetInnerHTML={{ __html: mapStyles }} />
       {/* Peta Tanpa Batas */}
       <div id="map-container-root" ref={mapRef} className="absolute inset-0 z-0 bg-[#f1f5f9]">
-        <MapContainer center={center} zoom={zoom} minZoom={14} maxZoom={21} scrollWheelZoom={true} style={{ height: "100%", width: "100%", background: "#f1f5f9" }} zoomControl={false}>
+        <MapContainer center={center} zoom={zoom} minZoom={14} maxZoom={21} scrollWheelZoom={true} preferCanvas={true} style={{ height: "100%", width: "100%", background: "#f1f5f9" }} zoomControl={false}>
           {showSatellite ? (
             <TileLayer 
               attribution='&copy; Google Maps'
@@ -1097,6 +1171,13 @@ export function RegionMap({
               setPendingGeometry(geometry);
             }}
           />
+          <SplitLineController
+            active={splitDrawing}
+            onCreated={(line) => {
+              setSplitLine(line);
+              setSplitDrawing(false);
+            }}
+          />
           <MapControls 
             showSatellite={showSatellite} setShowSatellite={setShowSatellite} 
             showDesa={showDesa} setShowDesa={setShowDesa}
@@ -1114,7 +1195,7 @@ export function RegionMap({
           {showBlok && <GeoJSON key={`blok-${showBlok}-${tahun}-${Object.keys(stats).length}`} data={{ type: "FeatureCollection", features: blokFeatures } as RegionFeatureCollection} style={getLayerStyle} onEachFeature={onEachFeatureGeneric} />}
           {showRW && <GeoJSON key={`rw-${showRW}-${tahun}-${Object.keys(stats).length}`} data={{ type: "FeatureCollection", features: rwFeatures } as RegionFeatureCollection} style={getLayerStyle} onEachFeature={onEachFeatureGeneric} />}
           {showRT && <GeoJSON key={`rt-${showRT}-${tahun}-${Object.keys(stats).length}`} data={{ type: "FeatureCollection", features: rtFeatures } as RegionFeatureCollection} style={getLayerStyle} onEachFeature={onEachFeatureGeneric} />}
-          {showWp && wpData && <GeoJSON key={`wp-${showWp}-${tahun}-${wpRefreshCount}-${Object.keys(stats).length}`} data={wpData} style={getWpStyle} onEachFeature={onEachFeatureWp} />}
+          {showWp && wpData && <GeoJSON key={`wp-${showWp}-${tahun}-${wpRefreshCount}`} data={wpData} style={getWpStyle} onEachFeature={onEachFeatureWp} />}
           <MapLegend tahun={tahun} />
         </MapContainer>
 
@@ -1130,8 +1211,7 @@ export function RegionMap({
             }}
             selectedNop={selectedDigitizeNop}
             onSaved={() => {
-              // Reload WP layer by resetting data
-              setWpData(null);
+              refreshWp();
               setPendingGeometry(null);
               setSelectedDigitizeNop(null);
             }}
@@ -1152,9 +1232,30 @@ export function RegionMap({
             onClose={() => setReassignWp(null)}
             onSaved={() => {
               setReassignWp(null);
-              setWpData(null);
-              setWpRefreshCount(c => c + 1);
+              refreshWp();
               alert("Pemilik bidang berhasil diganti, batas bidang tetap.");
+            }}
+          />
+        )}
+
+        {splitWp && !isPublic && (
+          <WpSplitPanel
+            tahun={tahun}
+            current={splitWp}
+            line={splitLine}
+            drawing={splitDrawing}
+            onDrawLine={() => setSplitDrawing(true)}
+            onClose={() => {
+              setSplitWp(null);
+              setSplitLine(null);
+              setSplitDrawing(false);
+            }}
+            onSaved={() => {
+              setSplitWp(null);
+              setSplitLine(null);
+              setSplitDrawing(false);
+              refreshWp();
+              alert("Bidang berhasil dipecah jadi dua NOP.");
             }}
           />
         )}

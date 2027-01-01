@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { requireMobileAuth } from "@/lib/mobile-auth";
-import { readWpJson } from "@/lib/wp-map";
+import { readWpJsonRaw } from "@/lib/wp-map";
 
 /**
  * Peta bidang WP (NOP lengkap + nama) hanya untuk petugas login
@@ -24,7 +24,17 @@ export async function GET(req: Request) {
   if (!isOfficer) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  return NextResponse.json(readWpJson(), {
-    headers: { "Cache-Control": "private, no-store" },
+  const { raw, etag } = readWpJsonRaw();
+  // Revalidasi tiap muat: hasil edit langsung tampil, tetapi bila file belum
+  // berubah server cukup membalas 304 tanpa mengirim ulang ribuan polygon.
+  const headers = {
+    "Cache-Control": "private, max-age=0, must-revalidate",
+    ETag: etag,
+  };
+  if (req.headers.get("if-none-match") === etag) {
+    return new NextResponse(null, { status: 304, headers });
+  }
+  return new NextResponse(raw, {
+    headers: { ...headers, "Content-Type": "application/json" },
   });
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## v10.6.19 - 2027-01-01: Pecah bidang WP + GIS langsung tampil + optimasi muat/render
+
+- **Pecah bidang WP**: klik bidang di Peta Wilayah kini ada tombol **Pecah Bidang**. Pilih NOP bidang kedua dari data pajak tahun terpilih yang belum terpetakan, gambar garis potong mulai dari luar bidang melintasi bidang sampai luar lagi (boleh berbelok), simpan — satu polygon jadi dua bidang NOP berbeda, bidang pertama tetap NOP asal, garis potong jadi batas bersama.
+- **Validasi aman di server**: hanya admin, NOP bidang kedua wajib ada di data pajak tahun itu (nama dari database) dan belum terpetakan; garis wajib memotong batas tepat dua kali dan mulai/berakhir di luar bidang; hasil serpihan terlalu kecil ditolak; bidang berlubang/MultiPolygon dan NOP asal ganda ditolak agar tidak salah pecah.
+- **Langsung tampil tanpa refresh manual**: sesudah edit batas, tambah bidang (digitasi), ganti pemilik, pecah bidang, dan hapus bidang, layer WP dimuat ulang otomatis dari server (sebelumnya edit/tambah hanya mengosongkan data tanpa pemicu muat ulang).
+- **Optimasi GIS WP**: file bidang di-parse sekali dan di-cache di memori server (divalidasi mtime+ukuran, edit tetap langsung terbaca); `/api/peta/wp` memakai ETag + revalidasi sehingga muat ulang tanpa perubahan cukup dibalas 304 tanpa mengirim ulang ribuan polygon; polygon dirender dengan canvas renderer Leaflet; label popup/tooltip bidang dibangun saat dibuka, bukan untuk ribuan bidang sekaligus; layer WP tidak lagi di-render ulang hanya karena statistik wilayah berubah.
+- Data pajak, tahun pajak aktif (2027), dan toggle Auto-Sync Bapenda (mati) tidak diubah. Endpoint petugas/APK tetap sama (isi `/api/peta/wp` tidak berubah), tidak perlu build/OTA APK.
+
 ## v10.6.18 - 2027-01-01: Ganti pemilik/NOP bidang GIS WP tanpa hapus polygon
 
 - Klik bidang WP di Peta Wilayah kini ada tombol **Ganti Pemilik / NOP**: pilih pemilik baru dari daftar NOP data pajak tahun terpilih yang belum terpetakan, konfirmasi, selesai — gambar batas bidang tidak berubah, tidak perlu hapus dan digitasi ulang.
