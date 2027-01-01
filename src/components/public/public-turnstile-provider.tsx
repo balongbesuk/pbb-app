@@ -12,6 +12,10 @@ interface PublicTurnstileContextValue {
   resetTurnstile: () => void;
   turnstileContainerRef: React.RefObject<HTMLDivElement | null>;
   turnstileStatus: TurnstileStatus;
+  /** Sudah lolos Turnstile sekali; cookie sesi server berlaku 30 menit. */
+  sessionVerified: boolean;
+  markSessionVerified: () => void;
+  expireSession: () => void;
 }
 
 const PublicTurnstileContext = createContext<PublicTurnstileContextValue>({
@@ -20,9 +24,12 @@ const PublicTurnstileContext = createContext<PublicTurnstileContextValue>({
   resetTurnstile: () => {},
   turnstileContainerRef: { current: null },
   turnstileStatus: "idle",
+  sessionVerified: false,
+  markSessionVerified: () => {},
+  expireSession: () => {},
 });
 
-export function PublicTurnstileProvider({ children, siteKey }: { children: React.ReactNode; siteKey?: string | null }) {
+export function PublicTurnstileProvider({ children, siteKey, initialVerified = false }: { children: React.ReactNode; siteKey?: string | null; initialVerified?: boolean }) {
   // Sitekey dibaca server saat runtime lalu diteruskan ke sini. JANGAN andalkan
   // NEXT_PUBLIC_* di client: nilai itu dibekukan saat build, jadi artefak hasil
   // build di luar server (copy .next/standalone) bisa tidak membawanya sementara
@@ -30,8 +37,9 @@ export function PublicTurnstileProvider({ children, siteKey }: { children: React
   // pencarian selalu ditolak "Verifikasi Turnstile diperlukan".
   const turnstileSiteKey = siteKey?.trim() || null;
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [sessionVerified, setSessionVerified] = useState(initialVerified);
   const [turnstileStatus, setTurnstileStatus] = useState<TurnstileStatus>(
-    turnstileSiteKey ? "loading" : "idle"
+    initialVerified ? "success" : turnstileSiteKey ? "loading" : "idle"
   );
   const turnstileContainerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
@@ -39,6 +47,7 @@ export function PublicTurnstileProvider({ children, siteKey }: { children: React
   const isDark = theme === "dark";
 
   const initTurnstile = useCallback(() => {
+    if (sessionVerified) return;
     if (
       typeof window !== "undefined" &&
       (window as any).turnstile &&
@@ -89,7 +98,7 @@ export function PublicTurnstileProvider({ children, siteKey }: { children: React
     } else if (!turnstileSiteKey) {
       setTurnstileStatus("idle");
     }
-  }, [isDark, turnstileSiteKey]);
+  }, [isDark, turnstileSiteKey, sessionVerified]);
 
   const resetTurnstile = useCallback(() => {
     if (typeof window !== "undefined" && (window as any).turnstile && widgetIdRef.current) {
@@ -108,12 +117,12 @@ export function PublicTurnstileProvider({ children, siteKey }: { children: React
   }, [initTurnstile]);
 
   useEffect(() => {
-    if (!turnstileSiteKey || turnstileToken) return;
+    if (!turnstileSiteKey || turnstileToken || sessionVerified) return;
     const timer = setTimeout(() => {
       setTurnstileStatus((s) => (s === "success" ? s : "error"));
     }, 20000);
     return () => clearTimeout(timer);
-  }, [turnstileSiteKey, turnstileToken, turnstileStatus]);
+  }, [turnstileSiteKey, turnstileToken, turnstileStatus, sessionVerified]);
 
   // Render ulang jika script sudah ter-load dan ref/theme berubah
   useEffect(() => {
@@ -122,10 +131,26 @@ export function PublicTurnstileProvider({ children, siteKey }: { children: React
     }
   }, [initTurnstile]);
 
+  const markSessionVerified = useCallback(() => {
+    setSessionVerified(true);
+    setTurnstileToken(null);
+    setTurnstileStatus("success");
+    if (typeof window !== "undefined" && (window as any).turnstile && widgetIdRef.current) {
+      try { (window as any).turnstile.remove(widgetIdRef.current); } catch {}
+      widgetIdRef.current = null;
+    }
+  }, []);
+
+  const expireSession = useCallback(() => {
+    setSessionVerified(false);
+    setTurnstileToken(null);
+    setTurnstileStatus(turnstileSiteKey ? "loading" : "idle");
+  }, [turnstileSiteKey]);
+
   return (
-    <PublicTurnstileContext.Provider value={{ siteKey: turnstileSiteKey, turnstileToken, resetTurnstile, turnstileContainerRef, turnstileStatus }}>
+    <PublicTurnstileContext.Provider value={{ siteKey: turnstileSiteKey, turnstileToken, resetTurnstile, turnstileContainerRef, turnstileStatus, sessionVerified, markSessionVerified, expireSession }}>
       {children}
-      {turnstileSiteKey && (
+      {turnstileSiteKey && !sessionVerified && (
         <>
           {/* Script dimuat secara terpusat */}
           <Script

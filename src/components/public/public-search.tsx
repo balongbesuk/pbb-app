@@ -97,7 +97,13 @@ export function PublicSearch({
   const [selectedReceiptItem, setSelectedReceiptItem] = useState<PublicSearchResultItem | null>(null);
 
   // States for Turnstile and PIN Verification (SEC-05)
-  const { siteKey: turnstileSiteKey, turnstileToken, resetTurnstile, turnstileStatus } = usePublicTurnstile();
+  const { siteKey: turnstileSiteKey, turnstileToken, resetTurnstile, turnstileStatus, sessionVerified, markSessionVerified, expireSession } = usePublicTurnstile();
+  // Satu verifikasi Turnstile berlaku 30 menit (cookie sesi server):
+  // pencarian berikutnya tidak me-reset/memuat ulang widget.
+  const applyTurnstileResult = useCallback((res: { turnstileVerified?: boolean; turnstileRequired?: boolean }) => {
+    if (res.turnstileVerified) markSessionVerified();
+    else if (res.turnstileRequired) { expireSession(); resetTurnstile(); }
+  }, [markSessionVerified, expireSession, resetTurnstile]);
   const [verifiedNops, setVerifiedNops] = useState<Record<number, boolean>>({});
   const [unmaskedNops, setUnmaskedNops] = useState<Record<number, string>>({});
   const [spptUrls, setSpptUrls] = useState<Record<number, string>>({});
@@ -136,7 +142,7 @@ export function PublicSearch({
   // Auto search when initialQuery is provided; tunggu token Turnstile dulu
   // agar tidak ditolak server sebelum widget selesai memverifikasi.
   useEffect(() => {
-    if (initialQuery && !autoSearchedRef.current && (!turnstileSiteKey || turnstileToken)) {
+    if (initialQuery && !autoSearchedRef.current && (!turnstileSiteKey || turnstileToken || sessionVerified)) {
       autoSearchedRef.current = true;
       setQuery(initialQuery);
       
@@ -149,7 +155,7 @@ export function PublicSearch({
         
         try {
           const res = await searchPublicTaxData(initialQuery, tahunPajak, 1, 10, turnstileToken || undefined);
-          resetTurnstile();
+          applyTurnstileResult(res);
           if (res.success) {
             const data = res.data || [];
             setResults(data);
@@ -219,7 +225,7 @@ export function PublicSearch({
       
       performAutoSearch();
     }
-  }, [initialQuery, tahunPajak, turnstileSiteKey, turnstileToken, resetTurnstile]);
+  }, [initialQuery, tahunPajak, turnstileSiteKey, turnstileToken, sessionVerified, applyTurnstileResult]);
 
 
 
@@ -231,7 +237,7 @@ export function PublicSearch({
   const handleSearch = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!query.trim()) return;
-    if (turnstileSiteKey && !turnstileToken) {
+    if (turnstileSiteKey && !turnstileToken && !sessionVerified) {
       setHasSearched(true);
       setMessage(
         turnstileStatus === "error"
@@ -249,7 +255,7 @@ export function PublicSearch({
     setPage(1); // Reset to page 1 for new search
     
     const res = await searchPublicTaxData(query, tahunPajak, 1, 10, turnstileToken || undefined);
-    resetTurnstile();
+    applyTurnstileResult(res);
     if (res.success) {
       const data = res.data || [];
       setResults(data);
@@ -309,14 +315,14 @@ export function PublicSearch({
     const nextPage = page + 1;
     
     const res = await searchPublicTaxData(query, tahunPajak, nextPage, 10, turnstileToken || undefined);
-    resetTurnstile();
+    applyTurnstileResult(res);
     if (res.success) {
       setResults(prev => [...prev, ...(res.data || [])]);
       setPage(nextPage);
       setHasMore(!!res.hasMore);
     }
     setIsLoadingMore(false);
-  }, [page, hasMore, isLoadingMore, query, tahunPajak, turnstileToken, setResults, setPage, setHasMore, setIsLoadingMore]);
+  }, [page, hasMore, isLoadingMore, query, tahunPajak, turnstileToken, applyTurnstileResult]);
 
   // Load recent searches from localStorage
   useEffect(() => {
@@ -348,7 +354,7 @@ export function PublicSearch({
     setPage(1);
     
     const res = await searchPublicTaxData(term, tahunPajak, 1, 10, turnstileToken || undefined);
-    resetTurnstile();
+    applyTurnstileResult(res);
     if (res.success) {
       const data = res.data || [];
       setResults(data);

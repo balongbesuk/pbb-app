@@ -1,5 +1,11 @@
 # Changelog
 
+## v10.6.16 - 2027-01-01: Turnstile cukup sekali cek per 30 menit (server)
+
+- **Penyebab loading berulang**: token Turnstile hanya sekali pakai dan widget di-reset sesudah setiap pencarian, jadi pindah menu/pencarian berikutnya selalu memuat ulang verifikasi.
+- **Sesi terverifikasi 30 menit**: satu verifikasi Turnstile berhasil kini diterbitkan cookie sesi bertanda tangan HMAC (`httpOnly`, `SameSite=Lax`) oleh server. Selama 30 menit pencarian, muat halaman berikutnya, dan pindah menu tidak memuat widget lagi; sesudah kedaluwarsa verifikasi diminta sekali lagi. Rate limit pencarian (15/menit per IP) tetap berlaku.
+- Data pajak, tahun pajak aktif (2027), dan toggle Auto-Sync Bapenda (mati) tidak diubah. Endpoint petugas/APK tidak berubah, tidak perlu build/OTA APK.
+
 ## v10.6.15 - 2027-01-01: Pemilih tahun GIS di tengah + fullscreen, capaian RW bertahun (server)
 
 - **Pemilih tahun peta GIS di tengah**: pemilih Tahun Pajak peta publik (dan Tahun Data peta admin) kini di tengah atas peta, bukan kiri atas.

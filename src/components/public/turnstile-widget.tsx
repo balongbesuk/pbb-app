@@ -5,7 +5,7 @@ import { MapPin, Check, X, RotateCw, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function TurnstileWidget() {
-  const { siteKey, turnstileContainerRef, turnstileStatus, resetTurnstile } = usePublicTurnstile();
+  const { siteKey, turnstileContainerRef, turnstileStatus, resetTurnstile, sessionVerified } = usePublicTurnstile();
 
   let borderCls = "";
   let iconCls = "";
@@ -48,7 +48,7 @@ export function TurnstileWidget() {
   return (
     <div className="flex flex-col items-center gap-4 mb-2">
       {/* Widget Turnstile */}
-      {siteKey && (
+      {siteKey && !sessionVerified && (
         <div className="flex justify-center">
           <div className="p-1 rounded-xl bg-white/5 border border-white/10 shadow-sm backdrop-blur-sm">
             <div ref={turnstileContainerRef} />

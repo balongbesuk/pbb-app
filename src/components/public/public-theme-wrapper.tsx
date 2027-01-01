@@ -100,14 +100,16 @@ export function PublicThemeWrapper({
   children,
   className,
   turnstileSiteKey,
+  turnstileVerified = false,
 }: {
   children: React.ReactNode;
   className?: string;
   turnstileSiteKey?: string | null;
+  turnstileVerified?: boolean;
 }) {
   return (
     <PublicThemeProvider>
-      <PublicTurnstileProvider siteKey={turnstileSiteKey}>
+      <PublicTurnstileProvider siteKey={turnstileSiteKey} initialVerified={turnstileVerified}>
         <PublicThemeInner className={className}>{children}</PublicThemeInner>
       </PublicTurnstileProvider>
     </PublicThemeProvider>

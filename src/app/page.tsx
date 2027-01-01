@@ -8,6 +8,8 @@ import { PublicSelfService } from "@/components/public/public-self-service";
 import { PublicGithubIcon } from "@/components/public/public-github-icon";
 import { TurnstileWidget } from "@/components/public/turnstile-widget";
 import dynamic from "next/dynamic";
+import { cookies } from "next/headers";
+import { isTurnstileSessionValid, TURNSTILE_SESSION_COOKIE } from "@/lib/turnstile-session";
 // Notifikasi sosial (framer-motion) bukan konten utama: muat terpisah
 const SocialProofNotification = dynamic(() => import("@/components/public/social-proof-notification").then(m => m.SocialProofNotification));
 import "./public.css";
@@ -32,9 +34,13 @@ export default async function IndexPage({
   const turnstileSiteKey =
     process.env.TURNSTILE_SITE_KEY || process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || null;
   const kabupaten = config?.kabupaten ? toTitleCase(config.kabupaten) : "";
+  // Sesi Turnstile 30 menit: sudah terverifikasi -> widget tidak dimuat lagi.
+  const turnstileVerified = isTurnstileSessionValid(
+    (await cookies()).get(TURNSTILE_SESSION_COOKIE)?.value
+  );
 
   return (
-    <PublicThemeWrapper turnstileSiteKey={turnstileSiteKey} className="relative flex flex-col items-center pt-32 pb-12 px-6 sm:px-10 font-sans">
+    <PublicThemeWrapper turnstileSiteKey={turnstileSiteKey} turnstileVerified={turnstileVerified} className="relative flex flex-col items-center pt-32 pb-12 px-6 sm:px-10 font-sans">
       <PublicNav 
         namaDesa={namaDesa}
         kecamatan={kecamatan}

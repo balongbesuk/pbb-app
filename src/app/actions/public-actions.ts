@@ -1,7 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { findArchiveFilenameByNop, getArchiveDir, getCachedArchiveIndex } from "@/lib/archive-utils";
 import { generateArchiveToken } from "@/lib/archive-token";
@@ -9,6 +9,12 @@ import { getNopVariations } from "@/lib/utils";
 import { getClientIp } from "@/lib/request-ip";
 import { verifyTaxPin, maskNop } from "@/lib/pin-verification";
 import { maskNamaWp } from "@/lib/wp-map";
+import {
+  createTurnstileSession,
+  isTurnstileSessionValid,
+  TURNSTILE_SESSION_COOKIE,
+  TURNSTILE_SESSION_MAX_AGE,
+} from "@/lib/turnstile-session";
 
 /**
  * Konfigurasi Rate Limit untuk pencarian publik.
@@ -94,13 +100,30 @@ export async function searchPublicTaxData(
     const isInternalServerCall = Boolean(
       process.env.NEXTAUTH_SECRET && turnstileToken === process.env.NEXTAUTH_SECRET
     );
+    // Token Turnstile sekali pakai: satu verifikasi berhasil diterbitkan
+    // cookie sesi 30 menit, pencarian/pindah menu berikutnya tidak perlu
+    // memuat ulang widget. Rate limit di atas tetap berlaku.
+    let turnstileVerified = false;
     if (secretKey && !isInternalServerCall) {
-      if (!turnstileToken) {
-        return { success: false, message: "Verifikasi Turnstile diperlukan untuk melakukan pencarian." };
-      }
-      const isHuman = await verifyTurnstileToken(turnstileToken);
-      if (!isHuman) {
-        return { success: false, message: "Verifikasi Turnstile gagal. Anda terdeteksi sebagai bot." };
+      const cookieStore = await cookies();
+      if (isTurnstileSessionValid(cookieStore.get(TURNSTILE_SESSION_COOKIE)?.value)) {
+        turnstileVerified = true;
+      } else if (!turnstileToken) {
+        return { success: false, turnstileRequired: true, message: "Verifikasi Turnstile diperlukan untuk melakukan pencarian." };
+      } else if (!(await verifyTurnstileToken(turnstileToken))) {
+        return { success: false, turnstileRequired: true, message: "Verifikasi Turnstile gagal. Anda terdeteksi sebagai bot." };
+      } else {
+        turnstileVerified = true;
+        const session = createTurnstileSession();
+        if (session) {
+          cookieStore.set(TURNSTILE_SESSION_COOKIE, session, {
+            httpOnly: true,
+            sameSite: "lax",
+            secure: process.env.NODE_ENV === "production",
+            path: "/",
+            maxAge: TURNSTILE_SESSION_MAX_AGE,
+          });
+        }
       }
     }
 
@@ -146,7 +169,7 @@ export async function searchPublicTaxData(
     const finalResults = hasMore ? results.slice(0, pageSize) : results;
 
     if (finalResults.length === 0 && page === 1) {
-      return { success: false, message: "Data tidak ditemukan." };
+      return { success: false, turnstileVerified, message: "Data tidak ditemukan." };
     }
 
     const config = await prisma.villageConfig.findFirst({
@@ -228,7 +251,8 @@ export async function searchPublicTaxData(
       showReceiptPublic: config?.showReceiptPublic ?? true,
       adminFee: config?.adminFee ?? 2000,
       showNominalPajak: config?.showNominalPajak ?? false,
-      remaining: rateLimitResult.remaining 
+      remaining: rateLimitResult.remaining,
+      turnstileVerified
     };
   } catch (error) {
     console.error("Public Search Error:", error);
