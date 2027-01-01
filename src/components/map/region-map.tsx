@@ -40,8 +40,8 @@ const mapStyles = `
     box-shadow: none !important;
   }
   .leaflet-popup-content-wrapper {
-    border-radius: 20px !important;
-    padding: 10px !important;
+    border-radius: 16px !important;
+    padding: 6px !important;
     box-shadow: 0 20px 40px rgba(0,0,0,0.15) !important;
     border: 1px solid rgba(255,255,255,1) !important;
     background: rgba(255,255,255,0.95) !important;
@@ -50,6 +50,7 @@ const mapStyles = `
   .leaflet-popup-tip {
     background: rgba(255,255,255,0.95) !important;
   }
+  .leaflet-popup-content { margin: 8px !important; }
   .leaflet-popup-pane, .leaflet-tooltip-pane {
     z-index: 3000 !important;
   }
@@ -496,11 +497,12 @@ export function RegionMap({
 }) {
   const mapRef = useRef<HTMLDivElement>(null);
   const [editingWp, setEditingWp] = useState<{ name: string; fullNop: string; cleanNop: string } | null>(null);
-  const [reassignWp, setReassignWp] = useState<{ name: string; fullNop: string } | null>(null);
+  const [reassignWp, setReassignWp] = useState<{ name: string; fullNop: string; index?: number; geometry?: unknown } | null>(null);
   const [splitWp, setSplitWp] = useState<{ name: string; fullNop: string } | null>(null);
   const [splitLine, setSplitLine] = useState<[number, number][] | null>(null);
   const [splitDrawing, setSplitDrawing] = useState(false);
   const wpLayersRef = useRef<{ [nop: string]: any }>({});
+  const wpDataRef = useRef<any | null>(null);
   const [geoData, setGeoData] = useState<RegionFeatureCollection | null>(null);
   const [stats, setStats] = useState<Record<string, RegionStat>>({});
   const [loading, setLoading] = useState(true);
@@ -535,6 +537,7 @@ export function RegionMap({
   const [wpStatusMap, setWpStatusMap] = useState<Record<string, string>>({});
   const [wpSyncStats, setWpSyncStats] = useState<{ missingFromGis: number; gisOnlyCount: number } | null>(null);
   const [loadingWp, setLoadingWp] = useState(false);
+  useEffect(() => { wpDataRef.current = wpData; }, [wpData]);
   const [isMobile, setIsMobile] = useState(false);
 
   // Digitize mode states
@@ -754,8 +757,10 @@ export function RegionMap({
         const nop = reassignBtn.dataset.nop;
         const name = reassignBtn.dataset.name || "Wajib Pajak";
         if (nop) {
+          const index = Number(reassignBtn.dataset.index);
+          const feature = wpDataRef.current?.features?.[index];
           wpLayersRef.current[nop.replace(/\D/g, "")]?.closePopup();
-          setReassignWp({ name, fullNop: nop });
+          setReassignWp({ name, fullNop: nop, index, geometry: feature?.geometry });
         }
         return;
       }
@@ -892,7 +897,7 @@ export function RegionMap({
       <div style="min-width: 180px; font-family: sans-serif;">
         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
           <div style="background: ${color}20; color: ${color}; width: 24px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-center; font-size: 14px;">📍</div>
-          <span style="font-size: 13px; font-weight: 800; color: #0f172a; letter-spacing: -0.02em;">${title}</span>
+          <span style="font-size: 13px; line-height: 1.2; font-weight: 800; color: #0f172a; letter-spacing: -0.02em; overflow-wrap: anywhere;">${title}</span>
           <span style="margin-left: auto; font-size: 10px; font-weight: 800; color: #64748b; background: #f1f5f9; border-radius: 999px; padding: 2px 8px;">${tahun}</span>
         </div>
         
@@ -967,6 +972,7 @@ export function RegionMap({
   const onEachFeatureWp = (feature: any, layer: Layer) => {
     const props = feature.properties;
     if (!props) return;
+    const featureIndex = wpData?.features?.indexOf(feature) ?? -1;
     
     const cleanNop = props.fullNop.replace(/\D/g, "");
     const item = wpStatusMap[cleanNop] as { status?: string; namaWp?: string } | string | undefined;
@@ -994,7 +1000,7 @@ export function RegionMap({
           class="edit-wp-btn" 
           data-nop="${escapeHtml(props.fullNop)}"
           data-name="${escapeHtml(displayName)}"
-          style="display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; background: #f0fdf4; border: 1px solid #dcfce7; color: #16a34a; border-radius: 8px; padding: 7px; font-weight: 700; font-size: 10px; cursor: pointer; transition: all 0.2s;"
+          style="display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; background: #f0fdf4; border: 1px solid #dcfce7; color: #16a34a; border-radius: 9px; padding: 8px 6px; min-height: 36px; font-weight: 800; font-size: 10.5px; line-height: 1.15; cursor: pointer; transition: all 0.2s;"
         >
           <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="pointer-events: none;"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
           Edit Batas Peta
@@ -1003,10 +1009,11 @@ export function RegionMap({
 
     const reassignButton = (!isPublic) ? `
         <button 
-          class="reassign-wp-btn" 
+          class="reassign-wp-btn"
+          data-index="${featureIndex}"
           data-nop="${escapeHtml(props.fullNop)}"
           data-name="${escapeHtml(displayName)}"
-          style="display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; background: #fffbeb; border: 1px solid #fde68a; color: #b45309; border-radius: 8px; padding: 7px; font-weight: 700; font-size: 10px; cursor: pointer; transition: all 0.2s;"
+          style="display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; background: #fffbeb; border: 1px solid #fde68a; color: #b45309; border-radius: 9px; padding: 8px 6px; min-height: 36px; font-weight: 800; font-size: 10.5px; line-height: 1.15; cursor: pointer; transition: all 0.2s;"
         >
           <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="pointer-events: none;"><path d="M2 21a8 8 0 0 1 13.292-6"/><circle cx="10" cy="8" r="5"/><path d="m16 19 2 2 4-4"/></svg>
           Ganti Pemilik / NOP
@@ -1018,7 +1025,7 @@ export function RegionMap({
           class="split-wp-btn"
           data-nop="${escapeHtml(props.fullNop)}"
           data-name="${escapeHtml(displayName)}"
-          style="display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; background: #f5f3ff; border: 1px solid #ddd6fe; color: #6d28d9; border-radius: 8px; padding: 7px; font-weight: 700; font-size: 10px; cursor: pointer; transition: all 0.2s;"
+          style="display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; background: #f5f3ff; border: 1px solid #ddd6fe; color: #6d28d9; border-radius: 9px; padding: 8px 6px; min-height: 36px; font-weight: 800; font-size: 10.5px; line-height: 1.15; cursor: pointer; transition: all 0.2s;"
         >
           <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="pointer-events: none;"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
           Pecah Bidang
@@ -1029,7 +1036,7 @@ export function RegionMap({
         <button 
           class="delete-wp-btn" 
           data-nop="${escapeHtml(props.fullNop)}"
-          style="display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; background: #fef2f2; border: 1px solid #fee2e2; color: #ef4444; border-radius: 8px; padding: 7px; font-weight: 700; font-size: 10px; cursor: pointer; transition: all 0.2s;"
+          style="display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; background: #fef2f2; border: 1px solid #fee2e2; color: #dc2626; grid-column: 1 / -1; border-radius: 9px; padding: 8px 6px; min-height: 36px; font-weight: 800; font-size: 10.5px; line-height: 1.15; cursor: pointer; transition: all 0.2s;"
         >
           <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="pointer-events: none;"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
           Hapus Batas Peta
@@ -1037,17 +1044,17 @@ export function RegionMap({
     ` : "";
 
     const label = `
-      <div style="min-width: 210px; font-family: sans-serif; padding: 2px;">
+      <div style="width: min(252px, calc(100vw - 56px)); font-family: sans-serif;">
         <!-- Header -->
-        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
+        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
           <div style="background: ${statusColor}15; color: ${statusColor}; width: 26px; height: 26px; border-radius: 6px; display: flex; align-items: center; justify-content: center;">
             <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
           </div>
-          <span style="font-size: 13px; font-weight: 800; color: #0f172a; letter-spacing: -0.02em;">${escapeHtml(displayName)}</span>
+          <span style="font-size: 13px; line-height: 1.2; font-weight: 800; color: #0f172a; letter-spacing: -0.02em; overflow-wrap: anywhere;">${escapeHtml(displayName)}</span>
         </div>
         
         <!-- Info Card -->
-        <div style="background: #f8fafc; border: 1px solid #f1f5f9; border-radius: 10px; padding: 10px; margin-bottom: 10px; font-size: 10.5px; display: flex; flex-direction: column; gap: 6px; color: #475569;">
+        <div style="background: #f8fafc; border: 1px solid #f1f5f9; border-radius: 10px; padding: 8px 9px; margin-bottom: 8px; font-size: 10.5px; display: flex; flex-direction: column; gap: 4px; color: #475569;">
           <div style="display: flex; justify-content: space-between; align-items: center;">
             <span style="color: #64748b; font-weight: 600;">NOP</span>
             <strong style="color: #0f172a; font-family: monospace; font-size: 11px;">${escapeHtml(props.fullNop)}</strong>
@@ -1063,8 +1070,8 @@ export function RegionMap({
         </div>
 
         <!-- Action Buttons -->
-        <div style="display: flex; flex-direction: column; gap: 6px;">
-          <a href="/data-pajak?q=${cleanNop}&tahun=${tahun}" target="_blank" style="display: flex; align-items: center; justify-content: center; gap: 6px; background: #2563eb; color: white; border-radius: 8px; padding: 8px; font-weight: 700; font-size: 10px; text-decoration: none; text-align: center; box-shadow: 0 2px 4px rgba(37,99,235,0.15);">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+          <a href="/data-pajak?q=${cleanNop}&tahun=${tahun}" target="_blank" style="display: flex; align-items: center; justify-content: center; gap: 6px; background: #2563eb; color: white; border-radius: 8px; padding: 8px; font-weight: 700; font-size: 10px; text-decoration: none; text-align: center; box-shadow: 0 2px 4px rgba(37,99,235,0.15); grid-column: 1 / -1; min-height: 36px;">
             Detail Data Pajak
             <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
           </a>
@@ -1086,7 +1093,7 @@ export function RegionMap({
     if (!isMobile) {
       regionLayer.bindTooltip(() => label, { sticky: true });
     }
-    regionLayer.bindPopup(() => label, { closeButton: false });
+    regionLayer.bindPopup(() => label, { closeButton: false, maxWidth: 284, minWidth: 220 });
     
     regionLayer.on({
       mouseover: (event: any) => { 

@@ -14,7 +14,7 @@ type UnmappedNop = {
 
 type Props = {
   tahun: number;
-  current: { name: string; fullNop: string };
+  current: { name: string; fullNop: string; index?: number; geometry?: unknown };
   onClose: () => void;
   onSaved: () => void;
 };
@@ -62,7 +62,7 @@ export function WpReassignPanel({ tahun, current, onClose, onSaved }: Props) {
       const res = await fetch("/api/peta/wp-digitize", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ oldFullNop: current.fullNop, newFullNop: selected.nop, tahun }),
+        body: JSON.stringify({ oldFullNop: current.fullNop, newFullNop: selected.nop, tahun, clickedIndex: current.index, clickedGeometry: current.geometry }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || "Gagal mengganti pemilik");
@@ -75,8 +75,8 @@ export function WpReassignPanel({ tahun, current, onClose, onSaved }: Props) {
   }
 
   return (
-    <div className="absolute top-4 left-4 z-[600] w-80 max-w-[calc(100%-2rem)] bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-slate-200 dark:border-zinc-700 overflow-hidden flex flex-col max-h-[calc(100%-2rem)]">
-      <div className="flex items-center justify-between px-4 py-3 bg-amber-600 text-white shrink-0">
+    <div className="absolute top-3 left-3 right-3 sm:right-auto z-[600] sm:w-80 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-slate-200 dark:border-zinc-700 overflow-hidden flex flex-col max-h-[calc(100%-2rem)]">
+      <div className="flex items-center justify-between px-3.5 py-2.5 bg-amber-600 text-white shrink-0">
         <div className="flex items-center gap-2">
           <UserRoundPen className="w-4 h-4" />
           <span className="font-black text-sm uppercase tracking-widest">Ganti Pemilik / NOP</span>
@@ -86,7 +86,7 @@ export function WpReassignPanel({ tahun, current, onClose, onSaved }: Props) {
         </button>
       </div>
 
-      <div className="px-4 py-3 border-b border-slate-100 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 shrink-0">
+      <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 shrink-0">
         <div className="text-[9px] font-black uppercase tracking-widest text-slate-400">Bidang saat ini · batas tidak berubah</div>
         <div className="text-xs font-black text-slate-800 dark:text-white truncate mt-1">{current.name}</div>
         <div className="text-[10px] text-slate-500 font-mono mt-0.5">{current.fullNop}</div>
@@ -103,7 +103,7 @@ export function WpReassignPanel({ tahun, current, onClose, onSaved }: Props) {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="mt-3 w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-[11px] font-black uppercase tracking-widest py-2 rounded-xl transition-colors flex items-center justify-center gap-2"
+            className="mt-2.5 w-full min-h-10 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-[11px] font-black uppercase tracking-widest py-2 rounded-xl transition-colors flex items-center justify-center gap-2"
           >
             {saving ? (
               <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />

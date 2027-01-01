@@ -137,7 +137,7 @@ export async function PATCH(req: Request) {
   }
 
   try {
-    const { oldFullNop, newFullNop, tahun: tahunParam } = await req.json();
+    const { oldFullNop, newFullNop, tahun: tahunParam, clickedIndex, clickedGeometry } = await req.json();
     if (!oldFullNop || !newFullNop) {
       return NextResponse.json({ error: "oldFullNop dan newFullNop diperlukan" }, { status: 400 });
     }
@@ -156,7 +156,7 @@ export async function PATCH(req: Request) {
     }
 
     const wpData = readWpJson();
-    const result = reassignWpFeature(wpData.features || [], oldFullNop, target.nop, target.namaWp);
+    const result = reassignWpFeature(wpData.features || [], oldFullNop, target.nop, target.namaWp, { index: clickedIndex, geometry: clickedGeometry });
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }

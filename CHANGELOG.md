@@ -1,5 +1,11 @@
 # Changelog
 
+## v10.6.20 - 2027-01-01: Ganti pemilik bidang yang diklik + popup bidang ringkas
+
+- **Ganti Pemilik / NOP tidak lagi ditolak karena NOP lama ganda**: bila NOP lama tercatat di lebih dari satu bidang, yang diganti hanya bidang yang diklik (dikenali server dari geometri persis polygon yang diklik), bidang kembar lain tetap NOP lama. Bila bidang sudah berubah di server sejak peta dimuat, simpan ditolak dan diminta muat ulang agar tidak salah bidang. NOP baru yang sudah terpetakan di bidang lain tetap ditolak.
+- **Popup bidang WP lebih ringkas**: lebar mengikuti layar HP, info NOP/Blok/Status padat, tombol aksi dua kolom dengan target sentuh lebih besar (Detail Data Pajak dan Hapus Batas lebar penuh), panel Ganti Pemilik menyesuaikan lebar HP.
+- Data pajak, tahun pajak aktif (2027), dan toggle Auto-Sync Bapenda (mati) tidak diubah. Endpoint petugas/APK tidak berubah, tidak perlu build/OTA APK.
+
 ## v10.6.19 - 2027-01-01: Pecah bidang WP + GIS langsung tampil + optimasi muat/render
 
 - **Pecah bidang WP**: klik bidang di Peta Wilayah kini ada tombol **Pecah Bidang**. Pilih NOP bidang kedua dari data pajak tahun terpilih yang belum terpetakan, gambar garis potong mulai dari luar bidang melintasi bidang sampai luar lagi (boleh berbelok), simpan — satu polygon jadi dua bidang NOP berbeda, bidang pertama tetap NOP asal, garis potong jadi batas bersama.

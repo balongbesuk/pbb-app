@@ -29,8 +29,21 @@ describe("reassignWpFeature", () => {
     expect(reassignWpFeature(features(), "35.17.040.019.001-0159.0", "35.17.040.019.003-0200.0", " ")).toMatchObject({ ok: false, status: 400 });
   });
 
-  it("tolak NOP lama ganda agar tidak salah bidang", () => {
+  it("NOP lama ganda: hanya bidang yang diklik yang diganti", () => {
+    const geom2 = { type: "Polygon", coordinates: [[[112.3, -7.5], [112.4, -7.5], [112.4, -7.6], [112.3, -7.5]]] };
+    const dup = [...features(), { ...features()[0], geometry: geom2, properties: { ...features()[0].properties, name: "KEMBAR" } }];
+    const r = reassignWpFeature(dup, "35.17.040.019.001-0159.0", "35.17.040.019.003-0200.0", "BARU", { index: 2, geometry: geom2 });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.features[2].properties).toMatchObject({ name: "BARU", fullNop: "35.17.040.019.003-0200.0" });
+    expect(r.features[2].geometry).toBe(geom2);
+    // Bidang kembar lain tetap NOP lama
+    expect(r.features[0].properties).toMatchObject({ name: "LAMA", fullNop: "35.17.040.019.001-0159.0" });
+  });
+
+  it("tolak bila geometri bidang yang diklik sudah berubah / tanpa penanda bidang ganda", () => {
     const dup = [...features(), features()[0]];
     expect(reassignWpFeature(dup, "35.17.040.019.001-0159.0", "35.17.040.019.003-0200.0", "BARU")).toMatchObject({ ok: false, status: 409 });
+    expect(reassignWpFeature(features(), "35.17.040.019.001-0159.0", "35.17.040.019.003-0200.0", "BARU", { index: 0, geometry: { type: "Polygon", coordinates: [] } })).toMatchObject({ ok: false, status: 409 });
   });
 });
