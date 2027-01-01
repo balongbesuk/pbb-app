@@ -1,5 +1,12 @@
 # Changelog
 
+## v10.6.11 - 2027-01-01: Auto-Sync Bapenda mati sebagai bawaan (server)
+
+- **Toggle admin tetap penentu**: Pengaturan > Integrasi Bapenda > Auto-Sync Bapenda (Real-Time). Saat mati, endpoint sinkron menolak sebelum menghubungi web Bapenda, jadi tidak ada auto-lunas dari Bapenda; pelunasan dicatat manual/petugas (mis. dilunasi BUMDes).
+- **Bawaan mati**: konfigurasi baru/reset tidak lagi menyalakan Auto-Sync Bapenda sendiri (`enableBapendaSync` bawaan false, sama seperti skema database).
+- **Health APK tidak ping Bapenda saat mati**: `/api/mobile/health` sebelumnya tetap menghubungi bapenda.jombangkab.go.id walau toggle mati; sekarang hanya bila Auto-Sync aktif. Bentuk respons tidak berubah (`status.bapenda` false saat mati), APK lama kompatibel, tidak perlu build/OTA APK.
+- Data pajak, status lunas, penarik, dan tahun pajak tidak diubah.
+
 ## v10.6.10 - 2026-12-27: Laporan selisih ketetapan Bapenda (server)
 
 - **Temuan tercatat terstruktur**: setiap sinkron Bapenda (lunas/belum lunas/sebagian) yang menemukan ketetapan Bapenda berbeda dari ketetapan lokal mencatat audit `BAPENDA_KETETAPAN_SELISIH` (NOP, tahun, nama WP, kedua nominal, selisih) + notifikasi admin. Selisih persis sama tidak dicatat ulang — termasuk yang sudah diabaikan — agar tidak spam; nominal berubah menjadi temuan baru. Ketetapan lokal tetap TIDAK diubah otomatis.

@@ -21,15 +21,22 @@ export async function GET() {
     await prisma.$queryRaw`SELECT 1`;
     status.database = true;
 
-    // 2. Check Bapenda Connectivity (Simple Ping to the base domain)
-    try {
-      const bapendaRes = await axios.get('https://bapenda.jombangkab.go.id', { 
-        timeout: 3000,
-        validateStatus: () => true 
-      });
-      status.bapenda = bapendaRes.status === 200;
-    } catch {
-      status.bapenda = false;
+    // 2. Check Bapenda Connectivity only when Auto-Sync is enabled.
+    // When the admin toggle is off, never contact the Bapenda website.
+    const config = await prisma.villageConfig.findFirst({
+      where: { id: 1 },
+      select: { enableBapendaSync: true },
+    });
+    if (config?.enableBapendaSync) {
+      try {
+        const bapendaRes = await axios.get('https://bapenda.jombangkab.go.id', {
+          timeout: 3000,
+          validateStatus: () => true
+        });
+        status.bapenda = bapendaRes.status === 200;
+      } catch {
+        status.bapenda = false;
+      }
     }
 
     return NextResponse.json({ success: true, status }, { headers });
