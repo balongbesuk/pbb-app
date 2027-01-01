@@ -1,5 +1,12 @@
 # Changelog
 
+## v10.6.12 - 2027-01-01: Backup utuh streaming, tidak lagi timeout 524/502 (server)
+
+- **Penyebab**: backup utuh (`/api/backup`) dibangun seluruhnya di RAM (AdmZip in-memory, termasuk arsip digital SPPT) sehingga di VPS 1,9 GB prosesnya memblokir aplikasi dan Cloudflare membalas 524/502 saat persiapan impor 2027.
+- **Perbaikan**: ZIP backup kini ditulis streaming bertahap ke disk (folder `backups/` server, dibersihkan bila lebih dari 7 hari) lalu diunduh streaming; isi dan format sama persis (ZIP v2, manifest + checksum sha256, restore lama tetap bisa membaca). Backup pengaman sebelum restore ikut memakai jalur streaming.
+- **Anti-dobel**: backup kedua saat satu backup masih berjalan ditolak 409, tidak lagi dua proses berebut RAM.
+- Data pajak 2026/2027, status lunas, penarik, tahun pajak, dan toggle Auto-Sync Bapenda (mati) tidak diubah. Endpoint petugas/APK tidak berubah, tidak perlu build/OTA APK.
+
 ## v10.6.11 - 2027-01-01: Auto-Sync Bapenda mati sebagai bawaan (server)
 
 - **Toggle admin tetap penentu**: Pengaturan > Integrasi Bapenda > Auto-Sync Bapenda (Real-Time). Saat mati, endpoint sinkron menolak sebelum menghubungi web Bapenda, jadi tidak ada auto-lunas dari Bapenda; pelunasan dicatat manual/petugas (mis. dilunasi BUMDes).
