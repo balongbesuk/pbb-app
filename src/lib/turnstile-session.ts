@@ -2,12 +2,16 @@ import { createHmac, timingSafeEqual } from "crypto";
 
 /**
  * Sesi terverifikasi Turnstile: token Turnstile hanya sekali pakai, jadi
- * setelah satu verifikasi berhasil server menerbitkan cookie bertanda tangan
- * (HMAC) berumur pendek. Pencarian berikutnya dalam masa itu tidak perlu
- * memuat ulang widget. Rate limit pencarian tetap berlaku seperti biasa.
+ * setelah satu verifikasi berhasil server menerbitkan cookie sesi browser
+ * bertanda tangan (HMAC) — cukup sekali cek per kunjungan pengguna.
+ * Cookie tanpa Max-Age hilang saat browser ditutup, jadi kunjungan baru
+ * verifikasi lagi. Batas 12 jam di bawah hanya pengaman server bila sesi
+ * browser dipulihkan berhari-hari (cookie sesi bisa ikut terpulihkan);
+ * kunjungan normal tidak akan menyentuhnya. Rate limit pencarian tetap
+ * berlaku seperti biasa.
  */
 export const TURNSTILE_SESSION_COOKIE = "pbb_turnstile_verified";
-export const TURNSTILE_SESSION_MAX_AGE = 30 * 60; // 30 menit
+export const TURNSTILE_SESSION_MAX_AGE = 12 * 60 * 60; // batas aman server 12 jam, bukan umur cookie
 
 function sessionSecret(): string | null {
   const secret = process.env.NEXTAUTH_SECRET || process.env.TURNSTILE_SECRET_KEY;

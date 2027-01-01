@@ -12,7 +12,7 @@ interface PublicTurnstileContextValue {
   resetTurnstile: () => void;
   turnstileContainerRef: React.RefObject<HTMLDivElement | null>;
   turnstileStatus: TurnstileStatus;
-  /** Sudah lolos Turnstile sekali; cookie sesi server berlaku 30 menit. */
+  /** Sudah lolos Turnstile sekali per kunjungan (cookie sesi browser). */
   sessionVerified: boolean;
   markSessionVerified: () => void;
   expireSession: () => void;

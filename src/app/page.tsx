@@ -34,7 +34,7 @@ export default async function IndexPage({
   const turnstileSiteKey =
     process.env.TURNSTILE_SITE_KEY || process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || null;
   const kabupaten = config?.kabupaten ? toTitleCase(config.kabupaten) : "";
-  // Sesi Turnstile 30 menit: sudah terverifikasi -> widget tidak dimuat lagi.
+  // Sesi Turnstile per kunjungan: sudah terverifikasi -> widget tidak dimuat lagi.
   const turnstileVerified = isTurnstileSessionValid(
     (await cookies()).get(TURNSTILE_SESSION_COOKIE)?.value
   );

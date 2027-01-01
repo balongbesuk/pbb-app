@@ -1,5 +1,11 @@
 # Changelog
 
+## v10.6.17 - 2027-01-01: Turnstile cukup sekali cek per kunjungan (server)
+
+- **Sekali per kunjungan**: menggantikan sesi 30 menit v10.6.16. Satu verifikasi Turnstile berhasil menerbitkan cookie sesi browser bertanda tangan HMAC (`httpOnly`, `SameSite=Lax`, tanpa `Max-Age`), jadi selama kunjungan yang sama pencarian berikutnya, muat halaman, dan pindah menu tidak memuat widget lagi berapa pun lamanya. Cookie hilang saat browser ditutup, kunjungan baru verifikasi sekali lagi.
+- **Pengaman server**: nilai cookie tetap kedaluwarsa di server sesudah 12 jam, untuk berjaga bila browser memulihkan sesi lama berhari-hari; kunjungan normal tidak menyentuh batas itu. Rate limit pencarian (15/menit per IP) tetap berlaku.
+- Data pajak, tahun pajak aktif (2027), dan toggle Auto-Sync Bapenda (mati) tidak diubah. Endpoint petugas/APK tidak berubah, tidak perlu build/OTA APK.
+
 ## v10.6.16 - 2027-01-01: Turnstile cukup sekali cek per 30 menit (server)
 
 - **Penyebab loading berulang**: token Turnstile hanya sekali pakai dan widget di-reset sesudah setiap pencarian, jadi pindah menu/pencarian berikutnya selalu memuat ulang verifikasi.

@@ -13,7 +13,6 @@ import {
   createTurnstileSession,
   isTurnstileSessionValid,
   TURNSTILE_SESSION_COOKIE,
-  TURNSTILE_SESSION_MAX_AGE,
 } from "@/lib/turnstile-session";
 
 /**
@@ -101,8 +100,9 @@ export async function searchPublicTaxData(
       process.env.NEXTAUTH_SECRET && turnstileToken === process.env.NEXTAUTH_SECRET
     );
     // Token Turnstile sekali pakai: satu verifikasi berhasil diterbitkan
-    // cookie sesi 30 menit, pencarian/pindah menu berikutnya tidak perlu
-    // memuat ulang widget. Rate limit di atas tetap berlaku.
+    // cookie sesi browser (sekali per kunjungan), pencarian/pindah menu
+    // berikutnya tidak perlu memuat ulang widget. Tanpa maxAge agar cookie
+    // hilang saat browser ditutup. Rate limit di atas tetap berlaku.
     let turnstileVerified = false;
     if (secretKey && !isInternalServerCall) {
       const cookieStore = await cookies();
@@ -121,7 +121,6 @@ export async function searchPublicTaxData(
             sameSite: "lax",
             secure: process.env.NODE_ENV === "production",
             path: "/",
-            maxAge: TURNSTILE_SESSION_MAX_AGE,
           });
         }
       }

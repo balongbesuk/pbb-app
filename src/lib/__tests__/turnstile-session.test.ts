@@ -9,12 +9,12 @@ afterEach(() => {
 });
 
 describe("turnstile session", () => {
-  it("valid selama 30 menit lalu kedaluwarsa", () => {
+  it("valid sepanjang kunjungan, batas aman server 12 jam", () => {
     process.env.NEXTAUTH_SECRET = "rahasia-uji";
     const value = createTurnstileSession(NOW);
     expect(value).toBeTruthy();
-    expect(isTurnstileSessionValid(value, NOW + 29 * 60 * 1000)).toBe(true);
-    expect(isTurnstileSessionValid(value, NOW + 31 * 60 * 1000)).toBe(false);
+    expect(isTurnstileSessionValid(value, NOW + 11 * 60 * 60 * 1000)).toBe(true);
+    expect(isTurnstileSessionValid(value, NOW + 13 * 60 * 60 * 1000)).toBe(false);
   });
 
   it("menolak tanda tangan palsu dan nilai rusak", () => {

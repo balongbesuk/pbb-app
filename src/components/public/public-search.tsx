@@ -98,8 +98,8 @@ export function PublicSearch({
 
   // States for Turnstile and PIN Verification (SEC-05)
   const { siteKey: turnstileSiteKey, turnstileToken, resetTurnstile, turnstileStatus, sessionVerified, markSessionVerified, expireSession } = usePublicTurnstile();
-  // Satu verifikasi Turnstile berlaku 30 menit (cookie sesi server):
-  // pencarian berikutnya tidak me-reset/memuat ulang widget.
+  // Satu verifikasi Turnstile berlaku sekali per kunjungan (cookie sesi
+  // browser dari server): pencarian berikutnya tidak me-reset widget.
   const applyTurnstileResult = useCallback((res: { turnstileVerified?: boolean; turnstileRequired?: boolean }) => {
     if (res.turnstileVerified) markSessionVerified();
     else if (res.turnstileRequired) { expireSession(); resetTurnstile(); }
