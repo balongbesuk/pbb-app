@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, type ReactNode } from "react";
 import { Maximize, Plus, Minus, Layers, Map as MapIcon, Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMap } from "react-leaflet";
@@ -441,13 +441,17 @@ export function RegionMap({
   center = [-7.5744, 112.235], 
   zoom = 15,
   isPublic = false,
-  showUnpaidDetailsGis = false
+  showUnpaidDetailsGis = false,
+  overlay
 }: { 
   tahun?: number, 
   center?: [number, number], 
   zoom?: number,
   isPublic?: boolean,
-  showUnpaidDetailsGis?: boolean
+  showUnpaidDetailsGis?: boolean,
+  // Overlay (mis. pemilih tahun) dirender di dalam wadah fullscreen peta,
+  // jadi tetap tampil saat fullscreen.
+  overlay?: ReactNode
 }) {
   const mapRef = useRef<HTMLDivElement>(null);
   const [editingWp, setEditingWp] = useState<{ name: string; fullNop: string; cleanNop: string } | null>(null);
@@ -1087,6 +1091,8 @@ export function RegionMap({
           {showWp && wpData && <GeoJSON key={`wp-${showWp}-${tahun}-${Object.keys(stats).length}`} data={wpData} style={getWpStyle} onEachFeature={onEachFeatureWp} />}
           <MapLegend tahun={tahun} />
         </MapContainer>
+
+        {overlay}
 
         {/* Digitize Panel */}
         {digitizeMode && !isPublic && (

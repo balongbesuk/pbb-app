@@ -75,7 +75,7 @@ const RWCustomTooltip = ({ active, payload, label }: ChartTooltipProps) => {
   return null;
 };
 
-export function RWBarChart({ data }: { data: RwGroupStat[] }) {
+export function RWBarChart({ data, tahun }: { data: RwGroupStat[]; tahun: number }) {
   const chartRef = useRef<HTMLDivElement>(null);
   
   const chartData = data.map((item) => ({
@@ -94,7 +94,7 @@ export function RWBarChart({ data }: { data: RwGroupStat[] }) {
         backgroundColor: document.documentElement.classList.contains('dark') ? '#09090b' : '#ffffff',
       });
       const link = document.createElement('a');
-      link.download = `progress-per-rw-${new Date().getFullYear()}.png`;
+      link.download = `progress-per-rw-${tahun}.png`;
       link.href = dataUrl;
       link.click();
     } catch (err) {
@@ -111,7 +111,7 @@ export function RWBarChart({ data }: { data: RwGroupStat[] }) {
            </div>
            <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Monitoring Wilayah</p>
-              <p className="text-xs font-black uppercase tracking-tight">Capaian Realisasi per RW</p>
+              <p className="text-xs font-black uppercase tracking-tight">Capaian Realisasi per RW {tahun}</p>
            </div>
         </div>
         <button

@@ -58,10 +58,9 @@ export function PublicGis({ tahunPajak }: PublicGisProps) {
           zoom={mapConfig?.zoom}
           isPublic={true}
           showUnpaidDetailsGis={mapConfig?.showUnpaidGis}
-        />
-
-        {/* Pemilih tahun data peta */}
-        <div className="absolute top-6 left-6 z-[1000] flex items-center gap-2 bg-white/95 dark:bg-[#050505]/95 backdrop-blur-md px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl">
+          overlay={
+        /* Pemilih tahun data peta: di tengah atas, di dalam wadah fullscreen */
+        <div className="absolute top-6 left-1/2 -translate-x-1/2 z-[1000] flex items-center gap-2 bg-white/95 dark:bg-[#050505]/95 backdrop-blur-md px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl">
           <Calendar className="w-4 h-4 text-blue-600 dark:text-blue-400" />
           <label htmlFor="gis-tahun" className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-white/50">
             Tahun Pajak
@@ -79,6 +78,8 @@ export function PublicGis({ tahunPajak }: PublicGisProps) {
             ))}
           </select>
         </div>
+          }
+        />
 
         {/* Floating Guide */}
         <div className="absolute bottom-10 left-6 z-[1000] max-w-[200px] hidden lg:block">

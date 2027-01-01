@@ -1,5 +1,12 @@
 # Changelog
 
+## v10.6.15 - 2027-01-01: Pemilih tahun GIS di tengah + fullscreen, capaian RW bertahun (server)
+
+- **Pemilih tahun peta GIS di tengah**: pemilih Tahun Pajak peta publik (dan Tahun Data peta admin) kini di tengah atas peta, bukan kiri atas.
+- **Tetap tampil saat fullscreen**: pemilih tahun dirender di dalam wadah fullscreen peta (`overlay` RegionMap); sebelumnya pemilih ada di luar wadah yang diperbesar tombol fullscreen, jadi hilang saat fullscreen.
+- **Capaian Realisasi per RW bertahun**: judul grafik dashboard kini menampilkan tahun datanya (mis. "Capaian Realisasi per RW 2027") dan nama file unduhan grafik memakai tahun itu. Datanya sudah mengikuti tahun pajak aktif/terpilih sejak v10.6.14 (target 2027, terbayar masih kosong karena belum ada pembayaran 2027) — label tahun ditambahkan agar tidak terbaca sebagai data tahun lama.
+- Data pajak 2026/2027, status lunas, penarik, tahun pajak aktif (2027), dan toggle Auto-Sync Bapenda (mati) tidak diubah. Endpoint petugas/APK tidak berubah, tidak perlu build/OTA APK.
+
 ## v10.6.14 - 2027-01-01: Semua sistem mengikuti tahun pajak aktif + peta GIS bertahun (server)
 
 - **Audit tahun**: tidak ada tahun hardcoded, tetapi banyak bawaan memakai tahun kalender — saat kalender 2027 dan tahun pajak aktif masih 2026, dashboard/data pajak/laporan/laporan GIS/endpoint APK bisa menampilkan tahun berbeda dari halaman publik.

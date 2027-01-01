@@ -53,21 +53,6 @@ export default function PetaPage() {
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">
-          {/* Year Selector */}
-          <div className="flex items-center gap-2.5 bg-white dark:bg-zinc-900 p-2 px-3.5 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-sm">
-            <Calendar className="h-4 w-4 text-emerald-600" />
-            <Label htmlFor="map-year-select" className="text-[10px] uppercase font-black tracking-wider text-slate-500 dark:text-zinc-400 whitespace-nowrap">
-              Tahun Data:
-            </Label>
-            <Input
-              id="map-year-select"
-              type="number"
-              value={tahun}
-              onChange={(e) => setTahun(parseInt(e.target.value) || new Date().getFullYear())}
-              className="h-8 w-20 bg-slate-50 dark:bg-zinc-950 font-black text-center border-slate-200 dark:border-zinc-700 shadow-inner rounded-xl text-xs"
-            />
-          </div>
-
           <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground bg-slate-100 dark:bg-zinc-900 px-3.5 py-2.5 rounded-2xl border border-slate-200/60 dark:border-zinc-800">
             <Layers className="h-4 w-4 text-slate-500" />
             <span>RT • RW • Dusun • Desa</span>
@@ -82,6 +67,22 @@ export default function PetaPage() {
           center={mapConfig.center}
           zoom={mapConfig.zoom}
           showUnpaidDetailsGis={showUnpaidGis}
+          overlay={
+            /* Pemilih tahun: di tengah atas peta, tetap tampil saat fullscreen */
+            <div className="absolute top-6 left-1/2 -translate-x-1/2 z-[1000] flex items-center gap-2.5 bg-white/95 dark:bg-[#050505]/95 backdrop-blur-md p-2 px-3.5 rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl">
+              <Calendar className="h-4 w-4 text-emerald-600" />
+              <Label htmlFor="map-year-select" className="text-[10px] uppercase font-black tracking-wider text-slate-500 dark:text-zinc-400 whitespace-nowrap">
+                Tahun Data:
+              </Label>
+              <Input
+                id="map-year-select"
+                type="number"
+                value={tahun}
+                onChange={(e) => setTahun(parseInt(e.target.value) || new Date().getFullYear())}
+                className="h-8 w-20 bg-slate-50 dark:bg-zinc-950 font-black text-center border-slate-200 dark:border-zinc-700 shadow-inner rounded-xl text-xs"
+              />
+            </div>
+          }
         />
       </div>
     </div>
