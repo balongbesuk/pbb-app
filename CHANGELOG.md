@@ -1,5 +1,11 @@
 # Changelog
 
+## v10.6.22 - 2027-01-01: Dialog aplikasi menggantikan popup bawaan browser
+
+- Semua `confirm()`/`alert()` bawaan browser diganti dialog aplikasi: konfirmasi Ganti Pemilik/NOP, Pecah Bidang, Hapus Batas Peta, hapus aturan otomasi wilayah, dan Restore Database, plus pemberitahuan berhasil/gagal edit, hapus, ganti pemilik, dan pecah bidang.
+- Dialog mengikuti tema aplikasi, tombol Batal/Ya jelas, dan tetap tampil saat peta fullscreen.
+- Data pajak, tahun pajak aktif (2027), dan toggle Auto-Sync Bapenda (mati) tidak diubah. Endpoint petugas/APK tidak berubah, tidak perlu build/OTA APK.
+
 ## v10.6.21 - 2027-01-01: Popup bidang WP dikembalikan seperti sebelum v10.6.20
 
 - **Tampilan popup bidang WP kembali seperti semula**: tombol aksi bertumpuk lebar penuh (Detail Data Pajak, Edit Batas Peta, Ganti Pemilik / NOP, Pecah Bidang, Hapus Batas Peta), bukan dua kolom ringkas v10.6.20.

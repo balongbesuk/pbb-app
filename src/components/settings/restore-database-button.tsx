@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DatabaseZap, AlertTriangle, Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
+import { useAppDialog } from "@/components/ui/app-dialog";
 import {
   Dialog,
   DialogContent,
@@ -17,6 +18,7 @@ export function RestoreDatabaseButton() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const { dialog, confirm } = useAppDialog();
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -30,9 +32,12 @@ export function RestoreDatabaseButton() {
       return;
     }
 
-    const confirmRestore = window.confirm(
-      "PERINGATAN: Restore akan menimpa database dan semua file upload saat ini. Proses ini tidak dapat dibatalkan. Lanjutkan?"
-    );
+    const confirmRestore = await confirm({
+      title: "Restore database?",
+      description: "Restore akan menimpa database dan semua file upload saat ini. Proses ini tidak dapat dibatalkan.",
+      confirmLabel: "Ya, Restore",
+      danger: true,
+    });
 
     if (!confirmRestore) return;
 
@@ -72,6 +77,7 @@ export function RestoreDatabaseButton() {
 
   return (
     <>
+      {dialog}
       <Button
         variant="destructive"
         className="w-full gap-2 bg-rose-600/90 font-bold text-white shadow-md hover:bg-rose-600"

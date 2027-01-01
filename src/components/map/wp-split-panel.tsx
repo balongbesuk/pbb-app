@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useAppDialog } from "@/components/ui/app-dialog";
 import { X, Scissors, Search, CheckCircle2, AlertTriangle, PenLine } from "lucide-react";
 
 type UnmappedNop = {
@@ -21,13 +22,15 @@ type Props = {
   onDrawLine: () => void;
   onClose: () => void;
   onSaved: () => void;
+  container?: HTMLElement | null;
 };
 
 /**
  * Pecah bidang WP: bidang pertama tetap NOP asal, bidang kedua memakai NOP
  * data pajak yang belum terpetakan. Garis potong digambar melintasi bidang.
  */
-export function WpSplitPanel({ tahun, current, line, drawing, onDrawLine, onClose, onSaved }: Props) {
+export function WpSplitPanel({ tahun, current, line, drawing, onDrawLine, onClose, onSaved, container }: Props) {
+  const { dialog, confirm } = useAppDialog(container);
   const [list, setList] = useState<UnmappedNop[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -55,9 +58,11 @@ export function WpSplitPanel({ tahun, current, line, drawing, onDrawLine, onClos
   async function handleSave() {
     if (!selected || !line) return;
     if (
-      !window.confirm(
-        `Pecah bidang ini jadi dua?\n\nBidang 1 (tetap): ${current.name} (${current.fullNop})\nBidang 2 (baru): ${selected.namaWp} (${selected.nop})\n\nGaris potong yang digambar jadi batas bersama kedua bidang.`
-      )
+      !(await confirm({
+        title: "Pecah bidang ini jadi dua?",
+        description: `Bidang 1 (tetap): ${current.name} (${current.fullNop})\nBidang 2 (baru): ${selected.namaWp} (${selected.nop})\n\nGaris potong yang digambar jadi batas bersama kedua bidang.`,
+        confirmLabel: "Ya, Pecah Bidang",
+      }))
     )
       return;
     setSaving(true);
@@ -79,6 +84,8 @@ export function WpSplitPanel({ tahun, current, line, drawing, onDrawLine, onClos
   }
 
   return (
+    <>
+    {dialog}
     <div className="absolute top-4 left-4 z-[600] w-80 max-w-[calc(100%-2rem)] bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-slate-200 dark:border-zinc-700 overflow-hidden flex flex-col max-h-[calc(100%-2rem)]">
       <div className="flex items-center justify-between px-4 py-3 bg-violet-600 text-white shrink-0">
         <div className="flex items-center gap-2">
@@ -196,5 +203,6 @@ export function WpSplitPanel({ tahun, current, line, drawing, onDrawLine, onClos
         </p>
       </div>
     </div>
+    </>
   );
 }

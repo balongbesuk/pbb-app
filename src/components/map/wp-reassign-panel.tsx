@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useAppDialog } from "@/components/ui/app-dialog";
 import { X, UserRoundPen, Search, CheckCircle2, AlertTriangle } from "lucide-react";
 
 type UnmappedNop = {
@@ -17,13 +18,15 @@ type Props = {
   current: { name: string; fullNop: string; index?: number; geometry?: unknown };
   onClose: () => void;
   onSaved: () => void;
+  container?: HTMLElement | null;
 };
 
 /**
  * Ganti pemilik/NOP bidang yang sudah terpetakan: polygon tetap,
  * pemilik baru dipilih dari NOP data pajak yang belum terpetakan.
  */
-export function WpReassignPanel({ tahun, current, onClose, onSaved }: Props) {
+export function WpReassignPanel({ tahun, current, onClose, onSaved, container }: Props) {
+  const { dialog, confirm } = useAppDialog(container);
   const [list, setList] = useState<UnmappedNop[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -51,9 +54,11 @@ export function WpReassignPanel({ tahun, current, onClose, onSaved }: Props) {
   async function handleSave() {
     if (!selected) return;
     if (
-      !window.confirm(
-        `Ganti pemilik bidang ini?\n\nLama: ${current.name} (${current.fullNop})\nBaru: ${selected.namaWp} (${selected.nop})\n\nGambar batas bidang tidak berubah.`
-      )
+      !(await confirm({
+        title: "Ganti pemilik bidang ini?",
+        description: `Lama: ${current.name} (${current.fullNop})\nBaru: ${selected.namaWp} (${selected.nop})\n\nGambar batas bidang tidak berubah.`,
+        confirmLabel: "Ya, Ganti Pemilik",
+      }))
     )
       return;
     setSaving(true);
@@ -75,6 +80,8 @@ export function WpReassignPanel({ tahun, current, onClose, onSaved }: Props) {
   }
 
   return (
+    <>
+    {dialog}
     <div className="absolute top-3 left-3 right-3 sm:right-auto z-[600] sm:w-80 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-slate-200 dark:border-zinc-700 overflow-hidden flex flex-col max-h-[calc(100%-2rem)]">
       <div className="flex items-center justify-between px-3.5 py-2.5 bg-amber-600 text-white shrink-0">
         <div className="flex items-center gap-2">
@@ -175,5 +182,6 @@ export function WpReassignPanel({ tahun, current, onClose, onSaved }: Props) {
         </p>
       </div>
     </div>
+    </>
   );
 }

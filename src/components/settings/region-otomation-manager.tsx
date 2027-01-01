@@ -20,6 +20,7 @@ import {
   deleteRegionOtomation,
 } from "@/app/actions/settings-actions";
 import { toast } from "sonner";
+import { useAppDialog } from "@/components/ui/app-dialog";
 
 export function RegionOtomationManager() {
   const [dusuns, setDusuns] = useState<{ id: string; name: string }[]>([]);
@@ -32,6 +33,7 @@ export function RegionOtomationManager() {
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const { dialog, confirm } = useAppDialog();
 
   const fetchData = async () => {
     const [d, m] = await Promise.all([getDusuns(), getRegionOtomations()]);
@@ -75,7 +77,7 @@ export function RegionOtomationManager() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Hapus aturan pemetaan ini?")) return;
+    if (!(await confirm({ title: "Hapus aturan pemetaan ini?", confirmLabel: "Ya, Hapus", danger: true }))) return;
     
     const res = await deleteRegionOtomation(id);
     if (res.success) {
@@ -87,6 +89,8 @@ export function RegionOtomationManager() {
   };
 
   return (
+    <>
+    {dialog}
     <Card className="glass border-none shadow-lg">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
@@ -189,5 +193,6 @@ export function RegionOtomationManager() {
         </div>
       </CardContent>
     </Card>
+    </>
   );
 }

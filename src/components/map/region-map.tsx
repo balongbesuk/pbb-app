@@ -13,6 +13,7 @@ import { RegionUnpaidDialog } from "./region-unpaid-dialog";
 import { WpDigitizePanel } from "./wp-digitize-panel";
 import { WpReassignPanel } from "./wp-reassign-panel";
 import { WpSplitPanel } from "./wp-split-panel";
+import { useAppDialog } from "@/components/ui/app-dialog";
 
 // Inisialisasi Geoman sekali di sisi client — mengaugment Leaflet.Map.prototype dengan .pm
 // Harus diimport SEBELUM MapContainer dibuat agar addInitHook berjalan.
@@ -510,6 +511,7 @@ export function RegionMap({
   const [openUnpaidDialog, setOpenUnpaidDialog] = useState(false);
   const [dialogConfig, setDialogConfig] = useState<DialogConfig | null>(null);
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
+  const { dialog: appDialog, confirm: appConfirm, notify: appNotify } = useAppDialog(portalContainer);
 
   // Monitor fullscreen for portaling
   useEffect(() => {
@@ -576,17 +578,17 @@ export function RegionMap({
       .then(res => res.json())
       .then(data => {
         if (data.success) {
-          alert("Batas bidang tanah berhasil diperbarui.");
+          appNotify("success", "Batas bidang tanah berhasil diperbarui.");
           layer.pm.disable();
           setEditingWp(null);
           refreshWp();
         } else {
-          alert("Gagal menyimpan: " + (data.error || "error tidak diketahui"));
+          appNotify("error", "Gagal menyimpan", data.error || "error tidak diketahui");
         }
       })
       .catch(err => {
         console.error(err);
-        alert("Terjadi kesalahan koneksi.");
+        appNotify("error", "Terjadi kesalahan koneksi.");
       });
     }
   };
@@ -708,7 +710,7 @@ export function RegionMap({
 
   // Handle global click for Leaflet buttons
   useEffect(() => {
-    const handleMapBtnClick = (e: MouseEvent) => {
+    const handleMapBtnClick = async (e: MouseEvent) => {
       const target = e.target as HTMLElement;
 
       const detailBtn = target.closest(".detail-wp-btn") as HTMLElement | null;
@@ -729,7 +731,7 @@ export function RegionMap({
       const deleteBtn = target.closest(".delete-wp-btn") as HTMLElement | null;
       if (deleteBtn) {
         const nop = deleteBtn.dataset.nop;
-        if (nop && window.confirm(`Apakah Anda yakin ingin menghapus batas bidang tanah dengan NOP ${nop} dari peta? Setelah dihapus, Anda bisa mendigitasinya ulang.`)) {
+        if (nop && (await appConfirm({ title: "Hapus batas bidang tanah?", description: `NOP ${nop} akan dihapus dari peta. Setelah dihapus, Anda bisa mendigitasinya ulang.`, confirmLabel: "Ya, Hapus", danger: true }))) {
           fetch("/api/peta/wp-digitize", {
             method: "DELETE",
             headers: { "Content-Type": "application/json" },
@@ -738,15 +740,15 @@ export function RegionMap({
           .then(res => res.json())
           .then(data => {
             if (data.success) {
-              alert("Batas bidang tanah berhasil dihapus dari peta.");
+              appNotify("success", "Batas bidang tanah berhasil dihapus dari peta.");
               refreshWp();
             } else {
-              alert("Gagal menghapus: " + (data.error || "error tidak diketahui"));
+              appNotify("error", "Gagal menghapus", data.error || "error tidak diketahui");
             }
           })
           .catch(err => {
             console.error(err);
-            alert("Terjadi kesalahan koneksi.");
+            appNotify("error", "Terjadi kesalahan koneksi.");
           });
         }
         return;
@@ -790,7 +792,7 @@ export function RegionMap({
             layer.pm.enable({ snappable: true, snapDistance: 20 });
             setEditingWp({ name, fullNop: nop, cleanNop });
           } else {
-            alert("Batas bidang tanah tidak ditemukan.");
+            appNotify("error", "Batas bidang tanah tidak ditemukan.");
           }
         }
         return;
@@ -799,7 +801,7 @@ export function RegionMap({
 
     document.addEventListener("click", handleMapBtnClick);
     return () => document.removeEventListener("click", handleMapBtnClick);
-  }, []);
+  }, [appConfirm, appNotify]);
 
   const getColor = (percent: number) => {
     if (percent === 0) return "#94a3b8";
@@ -1234,19 +1236,21 @@ export function RegionMap({
 
         {reassignWp && !isPublic && (
           <WpReassignPanel
+            container={portalContainer}
             tahun={tahun}
             current={reassignWp}
             onClose={() => setReassignWp(null)}
             onSaved={() => {
               setReassignWp(null);
               refreshWp();
-              alert("Pemilik bidang berhasil diganti, batas bidang tetap.");
+              appNotify("success", "Pemilik bidang berhasil diganti", "Batas bidang tetap.");
             }}
           />
         )}
 
         {splitWp && !isPublic && (
           <WpSplitPanel
+            container={portalContainer}
             tahun={tahun}
             current={splitWp}
             line={splitLine}
@@ -1262,7 +1266,7 @@ export function RegionMap({
               setSplitLine(null);
               setSplitDrawing(false);
               refreshWp();
-              alert("Bidang berhasil dipecah jadi dua NOP.");
+              appNotify("success", "Bidang berhasil dipecah jadi dua NOP.");
             }}
           />
         )}
@@ -1335,6 +1339,7 @@ export function RegionMap({
         )}
       </div>
 
+      {appDialog}
       {(!isPublic || showUnpaidDetailsGis) && dialogConfig && (
         <RegionUnpaidDialog
           open={openUnpaidDialog}
