@@ -1,5 +1,11 @@
 # Changelog
 
+## v10.6.18 - 2027-01-01: Ganti pemilik/NOP bidang GIS WP tanpa hapus polygon
+
+- Klik bidang WP di Peta Wilayah kini ada tombol **Ganti Pemilik / NOP**: pilih pemilik baru dari daftar NOP data pajak tahun terpilih yang belum terpetakan, konfirmasi, selesai — gambar batas bidang tidak berubah, tidak perlu hapus dan digitasi ulang.
+- Server memvalidasi: hanya admin, NOP baru wajib ada di data pajak tahun itu (nama diambil dari database, bukan dari klien), NOP baru ditolak bila sudah terpetakan di bidang lain, dan ditolak bila NOP lama tercatat ganda agar tidak salah bidang.
+- Layer bidang WP kini benar-benar memuat ulang sesudah simpan/hapus/ganti pemilik.
+
 ## v10.6.17 - 2027-01-01: Turnstile cukup sekali cek per kunjungan (server)
 
 - **Sekali per kunjungan**: menggantikan sesi 30 menit v10.6.16. Satu verifikasi Turnstile berhasil menerbitkan cookie sesi browser bertanda tangan HMAC (`httpOnly`, `SameSite=Lax`, tanpa `Max-Age`), jadi selama kunjungan yang sama pencarian berikutnya, muat halaman, dan pindah menu tidak memuat widget lagi berapa pun lamanya. Cookie hilang saat browser ditutup, kunjungan baru verifikasi sekali lagi.

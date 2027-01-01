@@ -11,6 +11,7 @@ import "leaflet/dist/leaflet.css";
 import "@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css";
 import { RegionUnpaidDialog } from "./region-unpaid-dialog";
 import { WpDigitizePanel } from "./wp-digitize-panel";
+import { WpReassignPanel } from "./wp-reassign-panel";
 
 // Inisialisasi Geoman sekali di sisi client — mengaugment Leaflet.Map.prototype dengan .pm
 // Harus diimport SEBELUM MapContainer dibuat agar addInitHook berjalan.
@@ -455,6 +456,7 @@ export function RegionMap({
 }) {
   const mapRef = useRef<HTMLDivElement>(null);
   const [editingWp, setEditingWp] = useState<{ name: string; fullNop: string; cleanNop: string } | null>(null);
+  const [reassignWp, setReassignWp] = useState<{ name: string; fullNop: string } | null>(null);
   const wpLayersRef = useRef<{ [nop: string]: any }>({});
   const [geoData, setGeoData] = useState<RegionFeatureCollection | null>(null);
   const [stats, setStats] = useState<Record<string, RegionStat>>({});
@@ -594,7 +596,7 @@ export function RegionMap({
     return () => {
       active = false;
     };
-  }, [showWp, tahun, isPublic]);
+  }, [showWp, tahun, isPublic, wpRefreshCount]);
 
   const [statusText, setStatusText] = useState("Memuat Peta Desa...");
 
@@ -695,6 +697,17 @@ export function RegionMap({
             console.error(err);
             alert("Terjadi kesalahan koneksi.");
           });
+        }
+        return;
+      }
+
+      const reassignBtn = target.closest(".reassign-wp-btn") as HTMLElement | null;
+      if (reassignBtn) {
+        const nop = reassignBtn.dataset.nop;
+        const name = reassignBtn.dataset.name || "Wajib Pajak";
+        if (nop) {
+          wpLayersRef.current[nop.replace(/\D/g, "")]?.closePopup();
+          setReassignWp({ name, fullNop: nop });
         }
         return;
       }
@@ -927,6 +940,18 @@ export function RegionMap({
         </button>
     ` : "";
 
+    const reassignButton = (!isPublic) ? `
+        <button 
+          class="reassign-wp-btn" 
+          data-nop="${escapeHtml(props.fullNop)}"
+          data-name="${escapeHtml(displayName)}"
+          style="display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; background: #fffbeb; border: 1px solid #fde68a; color: #b45309; border-radius: 8px; padding: 7px; font-weight: 700; font-size: 10px; cursor: pointer; transition: all 0.2s;"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="pointer-events: none;"><path d="M2 21a8 8 0 0 1 13.292-6"/><circle cx="10" cy="8" r="5"/><path d="m16 19 2 2 4-4"/></svg>
+          Ganti Pemilik / NOP
+        </button>
+    ` : "";
+
     const deleteButton = (!isPublic) ? `
         <button 
           class="delete-wp-btn" 
@@ -971,6 +996,7 @@ export function RegionMap({
             <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
           </a>
           ${editButton}
+          ${reassignButton}
           ${deleteButton}
         </div>
       </div>
@@ -1088,7 +1114,7 @@ export function RegionMap({
           {showBlok && <GeoJSON key={`blok-${showBlok}-${tahun}-${Object.keys(stats).length}`} data={{ type: "FeatureCollection", features: blokFeatures } as RegionFeatureCollection} style={getLayerStyle} onEachFeature={onEachFeatureGeneric} />}
           {showRW && <GeoJSON key={`rw-${showRW}-${tahun}-${Object.keys(stats).length}`} data={{ type: "FeatureCollection", features: rwFeatures } as RegionFeatureCollection} style={getLayerStyle} onEachFeature={onEachFeatureGeneric} />}
           {showRT && <GeoJSON key={`rt-${showRT}-${tahun}-${Object.keys(stats).length}`} data={{ type: "FeatureCollection", features: rtFeatures } as RegionFeatureCollection} style={getLayerStyle} onEachFeature={onEachFeatureGeneric} />}
-          {showWp && wpData && <GeoJSON key={`wp-${showWp}-${tahun}-${Object.keys(stats).length}`} data={wpData} style={getWpStyle} onEachFeature={onEachFeatureWp} />}
+          {showWp && wpData && <GeoJSON key={`wp-${showWp}-${tahun}-${wpRefreshCount}-${Object.keys(stats).length}`} data={wpData} style={getWpStyle} onEachFeature={onEachFeatureWp} />}
           <MapLegend tahun={tahun} />
         </MapContainer>
 
@@ -1116,6 +1142,20 @@ export function RegionMap({
               setSelectedDigitizeNop(null);
             }}
             refreshCount={wpRefreshCount}
+          />
+        )}
+
+        {reassignWp && !isPublic && (
+          <WpReassignPanel
+            tahun={tahun}
+            current={reassignWp}
+            onClose={() => setReassignWp(null)}
+            onSaved={() => {
+              setReassignWp(null);
+              setWpData(null);
+              setWpRefreshCount(c => c + 1);
+              alert("Pemilik bidang berhasil diganti, batas bidang tetap.");
+            }}
           />
         )}
 
