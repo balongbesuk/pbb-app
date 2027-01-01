@@ -1,5 +1,11 @@
 # Changelog
 
+## v10.6.21 - 2027-01-01: Popup bidang WP dikembalikan seperti sebelum v10.6.20
+
+- **Tampilan popup bidang WP kembali seperti semula**: tombol aksi bertumpuk lebar penuh (Detail Data Pajak, Edit Batas Peta, Ganti Pemilik / NOP, Pecah Bidang, Hapus Batas Peta), bukan dua kolom ringkas v10.6.20.
+- **Perbaikan ganti pemilik tetap dipertahankan**: NOP lama ganda tidak ditolak, yang diganti hanya bidang yang diklik.
+- Data pajak, tahun pajak aktif (2027), dan toggle Auto-Sync Bapenda (mati) tidak diubah. Endpoint petugas/APK tidak berubah, tidak perlu build/OTA APK.
+
 ## v10.6.20 - 2027-01-01: Ganti pemilik bidang yang diklik + popup bidang ringkas
 
 - **Ganti Pemilik / NOP tidak lagi ditolak karena NOP lama ganda**: bila NOP lama tercatat di lebih dari satu bidang, yang diganti hanya bidang yang diklik (dikenali server dari geometri persis polygon yang diklik), bidang kembar lain tetap NOP lama. Bila bidang sudah berubah di server sejak peta dimuat, simpan ditolak dan diminta muat ulang agar tidak salah bidang. NOP baru yang sudah terpetakan di bidang lain tetap ditolak.
