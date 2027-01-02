@@ -1,5 +1,11 @@
 # Changelog
 
+## v10.6.23 - 2027-01-02: Pencarian WP di Peta WP + pin Detail ke lokasi bidang
+
+- **Kotak pencarian di Peta Wilayah** (petugas login, tetap tampil saat fullscreen): cari nama, NOP dengan/tanpa titik-strip, alamat, atau penarik, mengikuti tahun pajak aktif/terpilih. Hasil ringkas berisi nama, NOP, alamat/RT-RW, status, nominal, dan penarik; yang belum punya bidang diberi tanda **Belum terpetakan**. Klik hasil terpetakan: layer WP dibuka, peta terbang ke bidangnya, bidang disorot, dan popup WP terbuka. NOP yang tercatat di lebih dari satu bidang disorot semuanya.
+- **Ikon pin Detail Objek Pajak menjadi tombol "Lihat di Peta"**: membuka Peta Wilayah langsung ke NOP dan tahun data itu, menyorot bidang dan membuka popup-nya. Bila bidang belum terpetakan tampil pesan jelas "Bidang WP ini belum terpetakan" beserta data WP-nya, bukan peta kosong.
+- Pencarian memakai endpoint web petugas baru `/api/peta/wp-search` (ADMIN/PENARIK saja); endpoint petugas/APK yang sudah ada tidak berubah, tidak perlu build/OTA APK. Data pajak, tahun pajak aktif (2027), dan toggle Auto-Sync Bapenda (mati) tidak diubah.
+
 ## v10.6.22 - 2027-01-01: Dialog aplikasi menggantikan popup bawaan browser
 
 - Semua `confirm()`/`alert()` bawaan browser diganti dialog aplikasi: konfirmasi Ganti Pemilik/NOP, Pecah Bidang, Hapus Batas Peta, hapus aturan otomasi wilayah, dan Restore Database, plus pemberitahuan berhasil/gagal edit, hapus, ganti pemilik, dan pecah bidang.

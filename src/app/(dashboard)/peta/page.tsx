@@ -14,8 +14,15 @@ export default function PetaPage() {
     zoom: number;
   }>({ center: [-7.5744, 112.235], zoom: 16 });
   const [showUnpaidGis, setShowUnpaidGis] = useState(false);
+  // Tautan pin Detail Objek Pajak: /peta?nop=…&tahun=…
+  const [focusNop, setFocusNop] = useState<string | null>(null);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const nopParam = params.get("nop");
+    const tahunParam = parseInt(params.get("tahun") || "", 10);
+    // focusNop dipasang sesudah tahun final diketahui (param/tahun aktif)
+    if (Number.isFinite(tahunParam) && tahunParam > 0) setTahun(tahunParam);
     fetch("/api/village-config")
       .then((r) => r.json())
       .then((d) => {
@@ -25,12 +32,14 @@ export default function PetaPage() {
             zoom: d.mapDefaultZoom || 16,
           });
         }
-        if (d.tahunPajak) {
+        // Tahun eksplisit dari tautan pin menang; tanpa itu tahun aktif.
+        if (d.tahunPajak && !(Number.isFinite(tahunParam) && tahunParam > 0)) {
           setTahun(d.tahunPajak);
         }
         setShowUnpaidGis(!!d.showUnpaidDetailsGis);
+        if (nopParam) setFocusNop(nopParam);
       })
-      .catch(() => {});
+      .catch(() => { if (nopParam) setFocusNop(nopParam); });
   }, []);
 
   return (
@@ -67,6 +76,7 @@ export default function PetaPage() {
           center={mapConfig.center}
           zoom={mapConfig.zoom}
           showUnpaidDetailsGis={showUnpaidGis}
+          focusNop={focusNop}
           overlay={
             /* Pemilih tahun: di tengah atas peta, tetap tampil saat fullscreen */
             <div className="absolute top-6 left-1/2 -translate-x-1/2 z-[1000] flex items-center gap-2.5 bg-white/95 dark:bg-[#050505]/95 backdrop-blur-md p-2 px-3.5 rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl">

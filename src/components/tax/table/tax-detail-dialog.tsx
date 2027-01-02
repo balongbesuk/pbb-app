@@ -285,9 +285,15 @@ export function TaxDetailDialog({
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-3">
             <div className="flex items-center gap-3">
-              <div className="bg-primary/5 flex h-8 w-8 items-center justify-center rounded-full">
+              <a
+                href={`/peta?nop=${encodeURIComponent(item.nop)}&tahun=${item.tahun}`}
+                aria-label="Lihat di Peta"
+                title="Lihat di Peta"
+                className="bg-primary/5 hover:bg-primary/15 focus-visible:ring-primary/50 flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2"
+              >
                 <MapPin className="text-primary/60 h-4 w-4" />
-              </div>
+                <span className="sr-only">Lihat di Peta</span>
+              </a>
               {isAdmin && (
                 <Button
                   variant="ghost"

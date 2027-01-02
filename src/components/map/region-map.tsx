@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState, useRef, type ReactNode } from "react";
-import { Maximize, Plus, Minus, Layers, Map as MapIcon, Pencil } from "lucide-react";
+import { Maximize, Plus, Minus, Layers, Map as MapIcon, Pencil, Search, X } from "lucide-react";
+import type { WpSearchResult } from "@/lib/wp-search";
 import { cn } from "@/lib/utils";
 import { useMap } from "react-leaflet";
 import type { Feature, FeatureCollection, GeoJsonProperties, Geometry } from "geojson";
@@ -123,12 +124,15 @@ type DialogConfig = {
 };
 
 // Komponen pembantu untuk sinkronisasi posisi peta saat prop berubah
-function MapWatcher({ center, zoom }: { center: [number, number], zoom: number }) {
+function MapWatcher({ center, zoom, onReady }: { center: [number, number], zoom: number, onReady?: (map: any) => void }) {
   const map = useMap();
   useEffect(() => {
     if (typeof window !== "undefined") {
       (window as any).leafletMap = map;
     }
+    onReady?.(map);
+  }, [map, onReady]);
+  useEffect(() => {
     map.setView(center, zoom);
   }, [center, zoom, map]);
   return null;
@@ -485,13 +489,17 @@ export function RegionMap({
   zoom = 15,
   isPublic = false,
   showUnpaidDetailsGis = false,
+  focusNop = null,
   overlay
-}: { 
-  tahun?: number, 
-  center?: [number, number], 
+}: {
+  tahun?: number,
+  center?: [number, number],
   zoom?: number,
   isPublic?: boolean,
   showUnpaidDetailsGis?: boolean,
+  // NOP dari tautan pin Detail Objek Pajak: layer WP dibuka, bidangnya
+  // disorot dan popup-nya dibuka; bila belum terpetakan tampil pesan.
+  focusNop?: string | null,
   // Overlay (mis. pemilih tahun) dirender di dalam wadah fullscreen peta,
   // jadi tetap tampil saat fullscreen.
   overlay?: ReactNode
@@ -502,7 +510,11 @@ export function RegionMap({
   const [splitWp, setSplitWp] = useState<{ name: string; fullNop: string } | null>(null);
   const [splitLine, setSplitLine] = useState<[number, number][] | null>(null);
   const [splitDrawing, setSplitDrawing] = useState(false);
-  const wpLayersRef = useRef<{ [nop: string]: any }>({});
+  // Satu NOP bisa tercatat di lebih dari satu bidang, jadi simpan array.
+  // Generasi render dicatat agar layer basi dari tahun/refresh sebelumnya
+  // tidak ikut terpakai sesudah GeoJSON dipasang ulang.
+  const wpLayersRef = useRef<{ [nop: string]: { gen: string; layers: any[] } }>({});
+  const leafletMapRef = useRef<any>(null);
   const wpDataRef = useRef<any | null>(null);
   const [geoData, setGeoData] = useState<RegionFeatureCollection | null>(null);
   const [stats, setStats] = useState<Record<string, RegionStat>>({});
@@ -554,9 +566,165 @@ export function RegionMap({
     setWpRefreshCount((c) => c + 1);
   };
 
+  // Pencarian WP di peta + fokus bidang dari hasil cari / tautan pin detail.
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<WpSearchResult[]>([]);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [pendingFocus, setPendingFocus] = useState<{ nop: string; nonce: number } | null>(null);
+  const [focusBanner, setFocusBanner] = useState<{ kind: "belum" | "ganda"; wp: WpSearchResult } | null>(null);
+  const highlightRef = useRef<any[]>([]);
+
+  const aktifkanLayerWp = () => {
+    setShowDesa(false);
+    setShowDusun(false);
+    setShowRW(false);
+    setShowRT(false);
+    setShowBlok(false);
+    setShowWp(true);
+  };
+
+  const fokusKeWp = (wp: WpSearchResult) => {
+    setSearchOpen(false);
+    setFocusBanner(null);
+    aktifkanLayerWp();
+    if (!wp.terpetakan) {
+      setPendingFocus(null);
+      setFocusBanner({ kind: "belum", wp });
+      return;
+    }
+    setPendingFocus({ nop: wp.nop.replace(/\D/g, ""), nonce: Date.now() });
+    if (wp.jumlahBidang > 1) setFocusBanner({ kind: "ganda", wp });
+  };
+
+  // Kotak cari: debounce 300ms, batalkan permintaan lama, maks 15 hasil.
+  useEffect(() => {
+    if (isPublic) return;
+    const q = searchQuery.trim();
+    if (q.length < 2) {
+      setSearchResults([]);
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/peta/wp-search?tahun=${tahun}&q=${encodeURIComponent(q)}`, { signal: controller.signal })
+        .then((res) => (res.ok ? res.json() : Promise.reject(new Error("pencarian gagal"))))
+        .then((data) => {
+          setSearchResults(Array.isArray(data.results) ? data.results : []);
+          setSearchOpen(true);
+        })
+        .catch((err) => {
+          if (err?.name !== "AbortError") setSearchResults([]);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setSearching(false);
+        });
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery, tahun, isPublic]);
+
+  // Tautan pin Detail Objek Pajak (?nop=): buka layer WP dan fokus ke bidangnya.
+  const focusNopRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (isPublic || !focusNop || focusNopRef.current === focusNop) return;
+    focusNopRef.current = focusNop;
+    aktifkanLayerWp();
+    fetch(`/api/peta/wp-search?tahun=${tahun}&nop=${encodeURIComponent(focusNop)}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("gagal"))))
+      .then((data) => {
+        const wp: WpSearchResult | undefined = data.results?.[0];
+        if (wp) {
+          fokusKeWp(wp);
+        } else {
+          // NOP tidak ada di data tahun ini: tetap coba sorot bidangnya,
+          // pesan belum terpetakan ditangani efek fokus bila bidang absen.
+          setPendingFocus({ nop: focusNop.replace(/\D/g, ""), nonce: Date.now() });
+        }
+      })
+      .catch(() => setPendingFocus({ nop: focusNop.replace(/\D/g, ""), nonce: Date.now() }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusNop, isPublic]);
+
+  // Terbang ke bidang, sorot, buka popup. Menunggu layer terdaftar bila
+  // data WP baru dimuat; NOP ganda: semua bidang disorot dan di-fit.
+  useEffect(() => {
+    if (!pendingFocus || !showWp || !wpData) return;
+    let cancelled = false;
+    let tries = 0;
+    const gen = `${tahun}-${wpRefreshCount}`;
+    const attempt = () => {
+      if (cancelled) return;
+      const entry = wpLayersRef.current[pendingFocus.nop];
+      const layers = entry && entry.gen === gen ? entry.layers : [];
+      const map = leafletMapRef.current;
+      if (!layers.length || !map) {
+        if (++tries < 30) {
+          setTimeout(attempt, 150);
+        } else {
+          setPendingFocus(null);
+          setFocusBanner((prev) =>
+            prev?.kind === "belum"
+              ? prev
+              : {
+                  kind: "belum",
+                  wp: {
+                    nop: pendingFocus.nop,
+                    namaWp: "Wajib Pajak",
+                    alamatObjek: "",
+                    dusun: null,
+                    rt: null,
+                    rw: null,
+                    paymentStatus: "",
+                    ketetapan: 0,
+                    sisaTagihan: 0,
+                    penarikNama: null,
+                    jumlahBidang: 0,
+                    terpetakan: false,
+                  },
+                },
+          );
+        }
+        return;
+      }
+      // Kembalikan gaya sorotan sebelumnya.
+      highlightRef.current.forEach((l) => {
+        try { l.setStyle({ weight: 1, fillOpacity: 0.65 }); } catch {}
+      });
+      highlightRef.current = layers;
+      layers.forEach((l) => {
+        try { l.setStyle({ weight: 4, color: "#4f46e5", fillOpacity: 0.9 }); l.bringToFront?.(); } catch {}
+      });
+      let bounds: any = null;
+      layers.forEach((l) => {
+        try {
+          const b = l.getBounds();
+          bounds = bounds ? bounds.extend(b) : b;
+        } catch {}
+      });
+      const openPopup = () => {
+        try { layers[0].openPopup(); } catch {}
+      };
+      if (bounds?.isValid()) {
+        map.once("moveend", openPopup);
+        map.flyToBounds(bounds, { padding: [40, 40], maxZoom: 19, duration: 0.8 });
+        setTimeout(openPopup, 1200);
+      } else {
+        openPopup();
+      }
+      setPendingFocus(null);
+    };
+    attempt();
+    return () => { cancelled = true; };
+  }, [pendingFocus, showWp, wpData, tahun, wpRefreshCount]);
+
   const handleCancelEdit = () => {
     if (!editingWp) return;
-    const layer = wpLayersRef.current[editingWp.cleanNop];
+    const layer = wpLayersRef.current[editingWp.cleanNop]?.layers[0];
     if (layer) {
       layer.pm.disable();
     }
@@ -566,7 +734,7 @@ export function RegionMap({
 
   const handleSaveEdit = () => {
     if (!editingWp) return;
-    const layer = wpLayersRef.current[editingWp.cleanNop];
+    const layer = wpLayersRef.current[editingWp.cleanNop]?.layers[0];
     if (layer) {
       const geometry = layer.toGeoJSON().geometry;
       
@@ -761,7 +929,7 @@ export function RegionMap({
         if (nop) {
           const index = Number(reassignBtn.dataset.index);
           const feature = wpDataRef.current?.features?.[index];
-          wpLayersRef.current[nop.replace(/\D/g, "")]?.closePopup();
+          wpLayersRef.current[nop.replace(/\D/g, "")]?.layers.forEach((l: any) => l.closePopup());
           setReassignWp({ name, fullNop: nop, index, geometry: feature?.geometry });
         }
         return;
@@ -772,7 +940,7 @@ export function RegionMap({
         const nop = splitBtn.dataset.nop;
         const name = splitBtn.dataset.name || "Wajib Pajak";
         if (nop) {
-          wpLayersRef.current[nop.replace(/\D/g, "")]?.closePopup();
+          wpLayersRef.current[nop.replace(/\D/g, "")]?.layers.forEach((l: any) => l.closePopup());
           setSplitLine(null);
           setSplitDrawing(false);
           setSplitWp({ name, fullNop: nop });
@@ -786,7 +954,7 @@ export function RegionMap({
         const name = editBtn.dataset.name || "Wajib Pajak";
         if (nop) {
           const cleanNop = nop.replace(/\D/g, "");
-          const layer = wpLayersRef.current[cleanNop];
+          const layer = wpLayersRef.current[cleanNop]?.layers[0];
           if (layer) {
             layer.closePopup();
             layer.pm.enable({ snappable: true, snapDistance: 20 });
@@ -1086,7 +1254,10 @@ export function RegionMap({
     `;
     
     const regionLayer = layer as LeafletGeoJSON;
-    wpLayersRef.current[cleanNop] = regionLayer;
+    const gen = `${tahun}-${wpRefreshCount}`;
+    const entry = wpLayersRef.current[cleanNop];
+    if (!entry || entry.gen !== gen) wpLayersRef.current[cleanNop] = { gen, layers: [regionLayer] };
+    else if (!entry.layers.includes(regionLayer)) entry.layers.push(regionLayer);
     if (typeof window !== "undefined") {
       if (!(window as any).wpLayers) (window as any).wpLayers = {};
       (window as any).wpLayers[cleanNop] = regionLayer;
@@ -1172,7 +1343,7 @@ export function RegionMap({
             />
           )}
 
-          <MapWatcher center={center} zoom={zoom} />
+          <MapWatcher center={center} zoom={zoom} onReady={(map) => { leafletMapRef.current = map; }} />
           <GeomanController
             active={digitizeMode}
             selectedNop={selectedDigitizeNop}
@@ -1209,6 +1380,108 @@ export function RegionMap({
         </MapContainer>
 
         {overlay}
+
+        {/* Pencarian WP (petugas): di dalam wadah peta agar tetap tampil
+            saat fullscreen; hasil bisa ditutup/dibersihkan. */}
+        {!isPublic && (
+          <div className="absolute left-3 right-3 top-40 z-[1000] sm:left-1/2 sm:right-auto sm:top-[5.5rem] sm:w-[22rem] sm:-translate-x-1/2 lg:w-[26rem]">
+            <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white/95 px-3 py-2 shadow-2xl backdrop-blur-md dark:border-white/10 dark:bg-[#050505]/95">
+              <Search className="h-4 w-4 shrink-0 text-indigo-600" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => { setSearchQuery(e.target.value); setSearchOpen(true); }}
+                onFocus={() => { if (searchResults.length) setSearchOpen(true); }}
+                onKeyDown={(e) => { if (e.key === "Escape") setSearchOpen(false); }}
+                placeholder={`Cari WP ${tahun}: nama, NOP, alamat, penarik…`}
+                aria-label="Cari wajib pajak di peta"
+                className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-slate-800 outline-none placeholder:font-medium placeholder:text-slate-400 dark:text-white"
+              />
+              {searching && <div className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />}
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Bersihkan pencarian"
+                  onClick={() => { setSearchQuery(""); setSearchResults([]); setSearchOpen(false); }}
+                  className="shrink-0 rounded-full p-1 text-slate-500 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-white/10"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            {searchOpen && searchQuery.trim().length >= 2 && !searching && (
+              <div className="mt-2 max-h-[45vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white/98 shadow-2xl backdrop-blur-md dark:border-white/10 dark:bg-zinc-950/98">
+                {searchResults.length === 0 ? (
+                  <p className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-zinc-400">
+                    Tidak ada WP tahun {tahun} yang cocok.
+                  </p>
+                ) : (
+                  searchResults.map((wp) => (
+                    <button
+                      key={`${wp.nop}-${wp.namaWp}`}
+                      type="button"
+                      onClick={() => fokusKeWp(wp)}
+                      className="block w-full border-b border-slate-100 px-4 py-2.5 text-left last:border-b-0 hover:bg-indigo-50 dark:border-white/5 dark:hover:bg-white/5"
+                    >
+                      <span className="flex items-center gap-2">
+                        <span className="min-w-0 flex-1 truncate text-sm font-bold text-slate-800 dark:text-white">{wp.namaWp}</span>
+                        <span className={cn(
+                          "shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide",
+                          wp.paymentStatus === "LUNAS" ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700",
+                        )}>
+                          {wp.paymentStatus === "LUNAS" ? "Lunas" : "Belum Lunas"}
+                        </span>
+                        {!wp.terpetakan && (
+                          <span className="shrink-0 rounded-md bg-amber-100 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-amber-700">
+                            Belum terpetakan
+                          </span>
+                        )}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                        {wp.nop} • {wp.alamatObjek || wp.dusun || "-"}
+                        {wp.rt || wp.rw ? ` RT ${wp.rt || "-"} / RW ${wp.rw || "-"}` : ""}
+                      </span>
+                      <span className="mt-0.5 block text-[11px] font-semibold text-slate-600 dark:text-zinc-300">
+                        Rp {(wp.paymentStatus === "LUNAS" ? wp.ketetapan : wp.sisaTagihan || wp.ketetapan).toLocaleString("id-ID")}
+                        {wp.penarikNama ? ` • Penarik: ${wp.penarikNama}` : " • Penarik: -"}
+                        {wp.jumlahBidang > 1 ? ` • ${wp.jumlahBidang} bidang` : ""}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Pesan fokus: belum terpetakan / NOP tercatat di banyak bidang */}
+        {focusBanner && !isPublic && (
+          <div className="absolute bottom-36 left-1/2 z-[1000] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rounded-2xl border border-amber-200 bg-amber-50/98 px-4 py-3 shadow-2xl backdrop-blur-md dark:border-amber-900 dark:bg-amber-950/98" role="status">
+            <div className="flex items-start gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-black text-amber-800 dark:text-amber-200">
+                  {focusBanner.kind === "belum" ? "Bidang WP ini belum terpetakan" : `NOP ini tercatat di ${focusBanner.wp.jumlahBidang} bidang`}
+                </p>
+                <p className="mt-0.5 truncate text-xs font-bold text-amber-700 dark:text-amber-300">
+                  {focusBanner.wp.namaWp} • {focusBanner.wp.nop}
+                </p>
+                <p className="mt-0.5 text-[11px] font-medium text-amber-700/90 dark:text-amber-300/90">
+                  {focusBanner.kind === "belum"
+                    ? `Data WP tahun ${tahun} tetap ada${focusBanner.wp.alamatObjek ? ` (${focusBanner.wp.alamatObjek})` : ""}, tetapi polygon bidangnya belum digambar di peta.`
+                    : "Semua bidang dengan NOP ini disorot di peta."}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Tutup pesan"
+                onClick={() => setFocusBanner(null)}
+                className="shrink-0 rounded-full p-1 text-amber-700 hover:bg-amber-100 dark:text-amber-300 dark:hover:bg-amber-900"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Digitize Panel */}
         {digitizeMode && !isPublic && (
