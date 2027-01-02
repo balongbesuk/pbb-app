@@ -7,7 +7,7 @@ import { createAuditLog } from "./log-actions";
 import { requireAdmin } from "@/lib/server-auth";
 import { formatZodError } from "@/lib/validations/schemas";
 import { createDatabaseBackup } from "@/lib/backup";
-import * as cheerio from "cheerio";
+import { extractHtmlLabelCells, extractHtmlTableRows } from "@/lib/bapenda-parse";
 import type { ExcelRow } from "@/lib/excel-processor";
 import { buildJombangBapendaUrl } from "@/lib/bapenda-sync";
 import { buildPaymentLedgerEntry, recordPaymentLedger } from "@/lib/payment-ledger";
@@ -274,20 +274,19 @@ export async function fetchBapendaData(nop: string, tahun: number) {
     if (!res.ok) throw new Error("Gagal terhubung ke web Bapenda.");
 
     const htmlText = await res.text();
-    const $ = cheerio.load(htmlText);
 
     let namaWp = "";
     let alamatObjek = "";
     let luasTanah = "0";
     let luasBangunan = "0";
 
-    $("td").each((i, el) => {
-      const text = $(el).text().trim().toLowerCase();
+    for (const cell of extractHtmlLabelCells(htmlText)) {
+      const text = cell.text.toLowerCase();
       if (text === "nama wajib pajak") {
-        namaWp = $(el).next().next().text().trim();
+        namaWp = cell.valueText;
       }
       else if (text.includes("letak obj") || text.includes("letak oby") || text.includes("alamat obj") || text.includes("alamat oby")) {
-        let rawAlamat = $(el).next().next().text().trim();
+        let rawAlamat = cell.valueText;
         /* 
            Batasi alamat objek pajak sampai sebelum teks DESA atau KELURAHAN 
            agar data tidak terlalu panjang namun tetap memuat info RT/RW.
@@ -308,22 +307,21 @@ export async function fetchBapendaData(nop: string, tahun: number) {
         alamatObjek = rawAlamat;
       }
       else if (text === "luas tanah") {
-        luasTanah = $(el).next().next().text().trim();
+        luasTanah = cell.valueText;
       }
       else if (text === "luas bangunan") {
-        luasBangunan = $(el).next().next().text().trim();
+        luasBangunan = cell.valueText;
       }
-    });
+    }
 
     if (!namaWp) throw new Error("Data NOP tidak ditemukan di server Bapenda.");
 
     let tagihan = 0;
-    $("tr").each((i, el) => {
-      const tds = $(el).find('td');
+    for (const tds of extractHtmlTableRows(htmlText)) {
       if (tds.length >= 10) {
-        const yearStr = $(tds[0]).text().trim();
+        const yearStr = tds[0];
         if (yearStr === tahun.toString() || tahun === 0) {
-           const rawTagihan = $(tds[1]).text().trim();
+           const rawTagihan = tds[1];
            // Menghapus format Rp Indonesia (pisahkan desimal koma, buang semua titik/karakter non-angka)
            const withoutDecimals = rawTagihan.split(',')[0];
            const cleanNumbersOnly = withoutDecimals.replace(/\D/g, '');
@@ -333,7 +331,7 @@ export async function fetchBapendaData(nop: string, tahun: number) {
            }
         }
       }
-    });
+    }
 
     return {
       success: true,

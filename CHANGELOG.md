@@ -1,5 +1,11 @@
 # Changelog
 
+## v10.6.24 - 2027-01-02: Dependensi rawan dibereskan sampai audit 0 (root + mobile)
+
+- **Audit dependensi bersih**: `npm audit` root dan `pbb-mobile` sama-sama **0 kerentanan** (sebelumnya root 16, mobile 20). Paket yang dinaikkan antara lain es-toolkit 1.48.1→1.54.0, js-yaml 4.3.2→4.4.1 (root) / 4.3.3 (mobile), minimatch 11.0.10/11.0.19→11.0.33, @isaacs/nonrecursive-glob-match 1.1.9→1.1.15, glob 14.0.6→15.0.21, ws 8.23.0→8.23.4 (mobile ws 7.5.14→7.5.16), mysql2 3.24.6→3.27.0, node-forge 1.4.4→1.7.0, tar 8.0.2→8.2.5, postcss-selector-parser 6.1.5→6.1.6, dan ua-parser-js 0.7.41→0.7.42. Lompatan major yang tidak terkait keamanan (better-sqlite3, html-to-image, readable-stream) tidak diambil.
+- **Cheerio diganti htmlparser2**: rantai parser cheerio (domutils/parse5 lama) rawan dan cheerio belum merilis versi dengan rantai baru, jadi pembacaan halaman Bapenda kini memakai htmlparser2 12 + domhandler 6 langsung dengan perilaku sama (test parser Bapenda 11/11, seluruh test 136/136, typecheck dan build lolos).
+- Data pajak, tahun pajak aktif (2027), dan toggle Auto-Sync Bapenda (mati) tidak diubah. Endpoint petugas/APK tidak berubah; perubahan mobile hanya dependensi perkakas dan ua-parser-js, berlaku pada OTA/build APK berikutnya oleh pemilik, tidak perlu build APK sekarang.
+
 ## v10.6.23 - 2027-01-02: Pencarian WP di Peta WP + pin Detail ke lokasi bidang
 
 - **Kotak pencarian di Peta Wilayah** (petugas login, tetap tampil saat fullscreen): cari nama, NOP dengan/tanpa titik-strip, alamat, atau penarik, mengikuti tahun pajak aktif/terpilih. Hasil ringkas berisi nama, NOP, alamat/RT-RW, status, nominal, dan penarik; yang belum punya bidang diberi tanda **Belum terpetakan**. Klik hasil terpetakan: layer WP dibuka, peta terbang ke bidangnya, bidang disorot, dan popup WP terbuka. NOP yang tercatat di lebih dari satu bidang disorot semuanya.

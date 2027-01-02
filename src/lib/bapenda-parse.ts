@@ -1,4 +1,44 @@
-import * as cheerio from "cheerio";
+import { parseDocument, DomUtils } from "htmlparser2";
+import type { Element } from "domhandler";
+
+/** Semua elemen turunan dengan tag tertentu, urutan dokumen. */
+function descendants(root: Element, tags: string[]): Element[] {
+  const found: Element[] = [];
+  const walk = (node: Element) => {
+    for (const child of node.children) {
+      if (child.type !== "tag") continue;
+      const el = child as Element;
+      if (tags.includes(el.tagName)) found.push(el);
+      walk(el);
+    }
+  };
+  walk(root);
+  return found;
+}
+
+/** Baris tabel HTML sebagai teks sel td per tr. */
+export function extractHtmlTableRows(html: string): string[][] {
+  const doc = parseDocument(html);
+  return descendants(doc as unknown as Element, ["tr"]).map((tr) =>
+    descendants(tr, ["td"]).map((td) => DomUtils.getText(td).trim()),
+  );
+}
+
+/**
+ * Sel td beserta teks sel dua langkah sesudahnya (pola label : nilai
+ * di halaman Bapenda), untuk pembacaan kepala halaman.
+ */
+export function extractHtmlLabelCells(html: string): { text: string; valueText: string }[] {
+  const doc = parseDocument(html);
+  return descendants(doc as unknown as Element, ["td"]).map((td) => {
+    const next = DomUtils.nextElementSibling(td);
+    const value = next ? DomUtils.nextElementSibling(next) : null;
+    return {
+      text: DomUtils.getText(td).trim(),
+      valueText: value ? DomUtils.getText(value).trim() : "",
+    };
+  });
+}
 
 /**
  * Parser halaman cek bayar Bapenda Jombang (publik, tanpa login).
@@ -128,38 +168,49 @@ export function pageContainsNop(html: string, cleanNop: string): boolean {
  * longgar (huruf besar/kecil, titik dua) agar perubahan kecil layout
  * tidak langsung menghilangkan identitas.
  */
-function headerValue($: cheerio.CheerioAPI, labels: string[]): string | null {
-  let value: string | null = null;
-  $("tr").each((_i, el) => {
-    if (value !== null) return;
-    const cells = $(el).find("td, th");
-    if (cells.length < 2) return;
-    const label = $(cells[0]).text().trim().replace(/:$/, "").toUpperCase();
-    if (!labels.includes(label)) return;
-    const text = $(cells[1]).text().trim().replace(/^:\s*/, "");
-    value = text || null;
-  });
-  return value;
+function headerValue(
+  rows: { label: string; value: string }[],
+  labels: string[],
+): string | null {
+  for (const row of rows) {
+    const label = row.label.trim().replace(/:$/, "").toUpperCase();
+    if (!labels.includes(label)) continue;
+    const text = row.value.trim().replace(/^:\s*/, "");
+    if (text) return text;
+  }
+  return null;
 }
 
 export function parseBapendaHtml(html: string, cleanNop: string, tahun: number): BapendaParseResult {
-  const $ = cheerio.load(html);
+  const doc = parseDocument(html);
+  const trs = descendants(doc as unknown as Element, ["tr"]);
+  const headerRows = trs
+    .map((tr) => descendants(tr, ["td", "th"]))
+    .filter((cells) => cells.length >= 2)
+    .map((cells) => ({
+      label: DomUtils.getText(cells[0]),
+      value: DomUtils.getText(cells[1]),
+    }));
   const nopMatches = pageContainsNop(html, cleanNop);
   const identity = {
-    namaBapenda: headerValue($, ["NAMA WAJIB PAJAK", "NAMA WP", "NAMA"]),
-    alamatSubjekBapenda: headerValue($, ["ALAMAT SUBJEK PAJAK", "ALAMAT WP", "ALAMAT WAJIB PAJAK"]),
-    alamatObjekBapenda: headerValue($, ["ALAMAT OBJEK PAJAK", "ALAMAT OP", "ALAMAT OBJEK"]),
+    namaBapenda: headerValue(headerRows, ["NAMA WAJIB PAJAK", "NAMA WP", "NAMA"]),
+    alamatSubjekBapenda: headerValue(headerRows, [
+      "ALAMAT SUBJEK PAJAK",
+      "ALAMAT WP",
+      "ALAMAT WAJIB PAJAK",
+    ]),
+    alamatObjekBapenda: headerValue(headerRows, ["ALAMAT OBJEK PAJAK", "ALAMAT OP", "ALAMAT OBJEK"]),
   };
 
   let row: BapendaParseResult | null = null;
 
-  $("tr").each((_i, el) => {
-    if (row) return;
-    const tds = $(el).find("td");
-    if (tds.length < 10) return;
-    if ($(tds[0]).text().trim() !== tahun.toString()) return;
+  for (const tr of trs) {
+    if (row) break;
+    const tds = descendants(tr, ["td"]);
+    if (tds.length < 10) continue;
+    if (DomUtils.getText(tds[0]).trim() !== tahun.toString()) continue;
 
-    const cell = (index: number) => $(tds[index]).text().trim();
+    const cell = (index: number) => DomUtils.getText(tds[index]).trim();
     const tagihanTotal = parseBapendaAmount(cell(4));
     const paymentDateStr = cell(9) === "-" ? "" : cell(9);
 
@@ -178,7 +229,7 @@ export function parseBapendaHtml(html: string, cleanNop: string, tahun: number):
       paymentDate: paymentDateStr ? parseBapendaDateStrict(paymentDateStr) : null,
       ...identity,
     };
-  });
+  }
 
   return (
     row ?? {

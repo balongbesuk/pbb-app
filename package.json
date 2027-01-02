@@ -1,6 +1,6 @@
 {
   "name": "pbb-app",
-  "version": "10.6.23",
+  "version": "10.6.24",
   "private": false,
   "license": "MIT",
   "scripts": {
@@ -41,17 +41,18 @@
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^12.11.1",
     "busboy": "^1.6.0",
-    "cheerio": "^1.2.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "docx": "^9.17.0",
+    "domhandler": "^6.0.1",
     "dompurify": "^3.5.1",
     "exceljs": "^4.4.0",
     "expo-server-sdk": "^8.0.0",
     "framer-motion": "^12.43.0",
     "fuse.js": "^7.5.0",
     "html-to-image": "^1.11.13",
+    "htmlparser2": "^12.0.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.94.0",
     "next": "^16.5.3",
@@ -112,13 +113,13 @@
     "minimist": "1.2.8",
     "lodash": "4.18.1",
     "@ts-morph/common": {
-      "minimatch": "11.0.10"
+      "minimatch": "^11.0.25"
     },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.10"
+      "minimatch": "^11.0.25"
     },
     "readdir-glob@3.0.0": {
-      "minimatch": "11.0.10"
+      "minimatch": "^11.0.25"
     },
     "defu": "6.1.5",
     "@hono/node-server": "2.1.6",
@@ -134,8 +135,8 @@
     "deepmerge-ts": "^8.0.2",
     "fast-uri": "^3.1.9",
     "follow-redirects": "^1.16.2",
-    "js-yaml": "^4.3.2",
-    "mysql2": "^3.24.6",
+    "js-yaml": "^4.3.3",
+    "mysql2": "^3.27.0",
     "postcss-selector-parser": "^7.1.7",
     "proxy-addr": "^2.0.8",
     "sharp": "^0.35.5",
@@ -146,10 +147,12 @@
     "zod": "$zod",
     "cross-spawn": "7.1.2",
     "semver@7.8.5": "7.8.6",
-    "ws": "8.23.0",
+    "ws": "8.23.4",
     "semver@6.3.1": "6.3.2",
     "unzipper": "0.12.5",
     "css-what": "8.1.0",
-    "glob": "14.0.6"
+    "glob": "^15.0.14",
+    "es-toolkit": "^1.54.0",
+    "@isaacs/nonrecursive-glob-match": "1.1.15"
   }
 }
